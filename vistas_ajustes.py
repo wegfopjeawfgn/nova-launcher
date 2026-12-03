@@ -20,7 +20,7 @@ RELEASE = {"release_repo", "auto_update", "beta"}
 
 
 class AjustesMixin:
-    def global_settings(self):
+    def global_settings(self, query=""):
         page = Gtk.Window(title="Ajustes")
         page.bare = True
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
@@ -213,6 +213,7 @@ class AjustesMixin:
                 card.set_visible(id(card) in shown)
 
         search.connect("search-changed", filter_rows)
+        search.set_text(query)
         self.show_page(page)
 
     def apply_preferences(self, settings, previous):

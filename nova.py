@@ -59,11 +59,13 @@ from vistas_descargas import DescargasMixin
 from vistas_sesiones import SesionesMixin
 from vistas_actualizar import ActualizarMixin
 from vistas_ajustes import AjustesMixin
+from vistas_busqueda import BusquedaMixin
 from vistas_respaldos import RespaldosMixin
 
 
 class Nova(
     AjustesMixin,
+    BusquedaMixin,
     BibliotecaMixin,
     InstanciaMixin,
     PaginasMixin,
@@ -155,10 +157,11 @@ class Nova(
         self.window.add_css_class("nova-main")
         self.window.set_icon_name("io.nova.launcher")
         keys = Gtk.ShortcutController(scope=Gtk.ShortcutScope.MANAGED)
-        keys.add_shortcut(Gtk.Shortcut.new(
-            Gtk.ShortcutTrigger.parse_string("<Control>f"),
-            Gtk.CallbackAction.new(lambda *_: self.library_query.grab_focus()),
-        ))
+        for combo in ("<Control>f", "<Control>k"):
+            keys.add_shortcut(Gtk.Shortcut.new(
+                Gtk.ShortcutTrigger.parse_string(combo),
+                Gtk.CallbackAction.new(lambda *_: self.focus_search() or True),
+            ))
         keys.add_shortcut(Gtk.Shortcut.new(
             Gtk.ShortcutTrigger.parse_string("<Control>o"),
             Gtk.CallbackAction.new(lambda *_: self.import_files()),
@@ -203,7 +206,7 @@ class Nova(
         shortcut_hint.set_margin_end(10)
         shortcut_hint.set_can_target(False)
         search.add_overlay(shortcut_hint)
-        self.library_query.bind_property("visible", shortcut_hint, "visible")
+        self.library_query.connect("changed", lambda e: shortcut_hint.set_visible(not e.get_text()))
         titlebar.set_title_widget(search)
         identity = Gtk.Box(spacing=10, css_classes=["brand-box"])
         logo = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(HERE / "nova-logo.svg"), 26, 26, True)
@@ -352,6 +355,7 @@ class Nova(
         self.dock = statusbar
         outer.append(statusbar)
         self.library_query.connect("search-changed", lambda _: self.refresh())
+        self.setup_search()
         self.update_accounts()
         if widgets.motion_enabled():
             widgets.intro_delay[0] = widgets.ms(1750)

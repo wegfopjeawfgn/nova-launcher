@@ -442,6 +442,11 @@ def scene_list(app, state):
             return False
         GLib.timeout_add(1200, bottom)
 
+    def search_scene():
+        app.choose_game("minecraft", save=False)
+        app.library_query.grab_focus()
+        app.library_query.set_text("a")
+
     def update_card_scene():
         app.choose_game("minecraft", save=False)
         app.release_note.set_text("Listo para instalar · v1.14.0")
@@ -630,6 +635,7 @@ def scene_list(app, state):
         ("roblox-sesion", roblox_login_scene, 4000),
         ("lanzando", launching_scene, 2500),
         ("skins", skins_scene, 2500),
+        ("busqueda", search_scene, 1500),
         ("ajustes-nova", settings_scene, 2500),
         ("ajustes-idioma", lambda: settings_scene(True), 2500),
         ("actualizacion", update_card_scene, 1200),
