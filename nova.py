@@ -19,6 +19,7 @@ import atajos
 import biblioteca
 import consola
 import historial
+import cuenta_instancia
 import integraciones
 import lanzamiento
 import motor
@@ -1147,13 +1148,16 @@ class Nova(
         if self.instances[self.selected].get("client") == "pomme":
             self.play_pomme()
             return
-        if not self.profile and (offline or not self.microsoft_active):
+        # cuenta de la instancia (Cuentas → Por instancia) o, si no eligió, la predeterminada de Nova
+        use_microsoft, profile = cuenta_instancia.resolve(
+            self.instances[self.selected].get("account", ""), self.profiles, bool(self.microsoft),
+            bool(self.microsoft_active and not offline), self.profile)
+        if not profile and (offline or not use_microsoft):
             self.edit_profile(after_save=lambda: self.play(server, offline=offline))
             self.status.set_text("Elegí el nombre con el que querés jugar.")
             return
         folder = self.selected
-        profile = self.profile
-        microsoft = self.microsoft if self.microsoft_active and not offline else None
+        microsoft = self.microsoft if use_microsoft and not offline else None
         instance = dict(self.instances[folder])
         instance["java"] = instance["java"] or self.preferences["java"]
         if instance.get("resolution", "default") == "default":

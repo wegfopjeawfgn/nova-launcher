@@ -506,6 +506,7 @@ class BibliotecaMixin:
         alternate.set_sensitive(not self.parallel and (not self.busy or
                                 (self.running and self.running[0] == folder)))
         add_item(alternate)
+        add_action("Sesiones de juego", self.show_sessions)
         add_action("Jugar con cuenta offline", lambda: (self.select(folder), self.play(offline=True)))
         group("CONTENIDO")
         add_action("Salud y mods", lambda: self.show_health(folder))

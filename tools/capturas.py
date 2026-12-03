@@ -106,7 +106,7 @@ def build_demo():
     library["selected"] = "demo0"
     library["favorites"] = ["demo0"]
     (root / "library.json").write_text(json.dumps(library), encoding="utf-8")
-    (root / "accounts.json").write_text(json.dumps({"active": "Alex", "profiles": ["Alex"]}), encoding="utf-8")
+    (root / "accounts.json").write_text(json.dumps({"active": "Alex", "profiles": ["Alex", "Sofi"]}), encoding="utf-8")
     theme = os.environ.get("NOVA_CAPTURA_TEMA", "dark")
     (root / "settings.json").write_text(json.dumps({"theme": theme, "memory": 4, "language": os.environ.get("NOVA_CAPTURA_IDIOMA", "es")}), encoding="utf-8")
 
@@ -647,6 +647,8 @@ def scene_list(app, state):
         ("fallo-mod", failure("net.fabricmc.loader: Mixin apply failed", "---- Minecraft Crash Report ----\nDescription: Mod initialization failed\n\nSuspected Mods: \n\tSodium (sodium)\n"), 900),
         ("plantillas", page("show_templates"), 900),
         ("estadisticas", page("show_statistics"), 900),
+        ("cuentas", page("show_accounts"), 900),
+        ("descargas", page("show_downloads"), 900),
         ("respaldos", page("show_backups"), 900),
         ("almacenamiento", page("show_storage"), 900),
         ("editar", edit, 900),

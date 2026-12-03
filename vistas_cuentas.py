@@ -7,23 +7,29 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 from gi.repository import GLib, Gtk
 
+import cuenta_instancia
+import i18n
 import motor
-from widgets import label, button
+from iconos import Ico
+from widgets import label, button, thumb
 
 
 class CuentasMixin:
     def update_accounts(self):
         name = self.microsoft[1]["name"] if self.microsoft_active else self.profile
         account = Gtk.Box(spacing=8)
-        account.append(Gtk.Image.new_from_icon_name("avatar-default-symbolic"))
+        account.append(Ico("user", 16))
         account.append(label(name or "Cuentas"))
-        account.append(Gtk.Image.new_from_icon_name("pan-down-symbolic"))
+        if name:
+            account.append(label("Microsoft" if self.microsoft_active else "Offline", "kind"))
+        account.append(Ico("down", 14))
         self.accounts.set_child(account)
         self.accounts.update_property([Gtk.AccessibleProperty.LABEL],
                                       [f"Cuentas · {name}" if name else "Cuentas"])
         popover = Gtk.Popover()
         options = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         options.add_css_class("menu")
+        options.append(button("Administrar cuentas…", lambda: (self.accounts.popdown(), self.show_accounts())))
         options.append(label("Cuenta Nova", "subheading"))
         nova = getattr(self, "nova_account", None)
         if nova:
@@ -323,3 +329,148 @@ class CuentasMixin:
             self.save_accounts(name, self.profiles)
         except OSError as exc:
             self.status.set_text(str(exc))
+
+    def show_accounts(self):
+        """Página Cuentas: con qué cuenta juega cada instancia, perfiles offline, Microsoft, Nova y Roblox."""
+        page = Gtk.Window(title="Cuentas")
+        page.bare = True
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        root.append(label("Cuentas", "heading"))
+        root.append(label("Con qué cuenta juega cada instancia. La sesión de Microsoft se guarda en un archivo que "
+                          "solo tu usuario puede leer.", "page-sub"))
+        columns = Gtk.Box(spacing=20)
+        root.append(columns)
+        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, hexpand=True)
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, css_classes=["side-column"])
+        columns.append(left)
+        columns.append(right)
+
+        def row(title, detail, chips=(), actions=(), active=False):
+            line = Gtk.Box(spacing=14, css_classes=["list-row"] + (["sel"] if active else []))
+            texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
+            head = Gtk.Box(spacing=8)
+            head.append(label(title, "row-title"))
+            for text, css in chips:
+                head.append(Gtk.Label(label=i18n.tr(text), css_classes=["state", css]))
+            texts.append(head)
+            texts.append(label(detail, "card-meta-row"))
+            line.append(texts)
+            for action in actions:
+                line.append(action)
+            return line
+
+        head = Gtk.Box(spacing=10)
+        head.append(label("Minecraft", "section-title"))
+        head.append(Gtk.Box(hexpand=True))
+        head.append(button("Conectar Microsoft", lambda: (self.leave_page(), self.connect_microsoft()))
+                    if not self.microsoft else Gtk.Box())
+        head.append(button("Perfil offline", lambda: (self.leave_page(), self.edit_profile())))
+        left.append(head)
+        accounts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["card-box"])
+        if self.microsoft:
+            using = self.microsoft_active
+            accounts.append(row(self.microsoft[1]["name"], "Microsoft · Java Edition",
+                                [("Sesión activa", "state-ok")] if using else [],
+                                [button("Usar", lambda: (self.select_microsoft(), self.show_accounts_again()))
+                                 if not using else button("Mi perfil", self.show_profile),
+                                 button("Quitar", lambda: (self.disconnect_microsoft(), self.show_accounts_again()),
+                                        "quiet-button")], using))
+        for name in self.profiles:
+            using = name == self.profile and not self.microsoft_active
+            accounts.append(row(name, "Perfil offline · guardado en este equipo",
+                                [("Sesión activa", "state-ok"), ("Offline", "state-plain")] if using
+                                else [("Offline", "state-plain")],
+                                [button("Usar", lambda n=name: (self.select_profile(n), self.show_accounts_again()))
+                                 if not using else Gtk.Box(),
+                                 button("Quitar", lambda n=name: self.confirm_remove_profile(n), "quiet-button")], using))
+        if not self.microsoft and not self.profiles:
+            accounts.append(label("Todavía no hay cuentas. Conectá Microsoft o creá un perfil offline.", "empty-row"))
+        left.append(accounts)
+        note = Gtk.Box(spacing=12, css_classes=["note"])
+        note.append(Ico("info", 18))
+        text = label("Los perfiles offline sirven para jugar solo o en servidores sin verificación. No reemplazan "
+                     "una cuenta comprada.", "muted")
+        text.set_wrap(True)
+        note.append(text)
+        left.append(note)
+        left.append(label("Por instancia", "section-title"))
+        per = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["card-box"])
+        choices = cuenta_instancia.options(self.profiles, self.microsoft[1]["name"] if self.microsoft else None)
+        for folder, instance in self.instances.items():
+            line = Gtk.Box(spacing=14, css_classes=["list-row"])
+            line.append(thumb(instance, 36))
+            line.append(label(instance["name"], "row-title"))
+            line.get_last_child().set_hexpand(True)
+            menu = Gtk.DropDown.new_from_strings([i18n.tr(text) for _, text in choices])
+            current = instance.get("account", "")
+            menu.set_selected(next((i for i, (value, _) in enumerate(choices) if value == current), 0))
+            menu.connect("notify::selected", lambda m, _, f=folder: self.set_instance_account(f, choices[m.get_selected()][0]))
+            line.append(menu)
+            per.append(line)
+        if not self.instances:
+            per.append(label("Todavía no hay instancias.", "empty-row"))
+        left.append(per)
+        # --- derecha: Nova Studios, Roblox, seguridad
+        right.append(label("Nova Studios", "section-title"))
+        nova = getattr(self, "nova_account", None)
+        right.append(self.service_card(
+            "Cuenta Nova", f"{nova['usuario']['avatar_emoji']}  {nova['usuario']['username']}" if nova else
+            "Solo nombre y avatar, compartidos con las apps de Nova Studios. El launcher no tiene planes ni pagos.",
+            button("Cerrar sesión", lambda: (self.disconnect_nova(), self.show_accounts_again()), "quiet-button") if nova
+            else button("Iniciar sesión", self.connect_nova)))
+        right.append(label("Roblox", "section-title"))
+        person = getattr(self, "roblox_person", None)
+        right.append(self.service_card(
+            "Roblox", person["display"] if person else
+            "Podés explorar y abrir juegos sin iniciar sesión. Con sesión ves tus amigos y favoritos.",
+            button("Cerrar sesión", lambda: (self.roblox_sign_out(), self.show_accounts_again()), "quiet-button") if person
+            else button("Iniciar sesión", self.roblox_sign_in)))
+        safety = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["card-box", "data-card"])
+        safety.append(label("Seguridad", "section-title"))
+        for key, value in (("Sesión", "Archivo privado de tu usuario"), ("Telemetría", "Ninguna · conteo anónimo opcional"),
+                           ("Al cerrar sesión", "Se borra el token de este equipo")):
+            line = Gtk.Box(spacing=12, css_classes=["kv-row"])
+            name = label(key, "kv-key")
+            name.set_size_request(110, -1)
+            line.append(name)
+            line.append(label(value, "kv-value"))
+            safety.append(line)
+        right.append(safety)
+        scroller = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
+        scroller.set_child(root)
+        page.set_child(scroller)
+        self.show_page(page)
+
+    def show_accounts_again(self):
+        self.leave_page()
+        self.show_accounts()
+
+    @staticmethod
+    def service_card(title, text, action):
+        card = Gtk.Box(spacing=14, css_classes=["card-box", "data-card"])
+        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True)
+        head = Gtk.Box(spacing=8)
+        head.append(label(title, "row-title"))
+        head.append(Gtk.Label(label=i18n.tr("Opcional"), css_classes=["state", "state-plain"]))
+        texts.append(head)
+        body = label(text, "muted")
+        body.set_wrap(True)
+        body.set_max_width_chars(36)
+        texts.append(body)
+        card.append(texts)
+        action.set_valign(Gtk.Align.CENTER)
+        card.append(action)
+        return card
+
+    def set_instance_account(self, folder, value):
+        try:
+            with motor.instance_lock(folder):
+                settings = motor.read(folder / "instance.json", {})
+                if (settings.get("account") or "") == value:
+                    return
+                settings["account"] = value
+                motor.save(folder / "instance.json", settings)
+        except (OSError, RuntimeError) as error:
+            self.status.set_text(f"No se pudo guardar la cuenta de la instancia: {error}")
+            return
+        self.refresh()
