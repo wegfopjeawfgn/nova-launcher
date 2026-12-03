@@ -467,7 +467,7 @@ button.sign-out { background: transparent; border: 1px solid @nova_border_strong
 button.sign-out:hover { border-color: @nova_danger; color: @nova_danger; background: transparent; }
 button.sign-out:focus-visible { outline: 2px solid @nova_accent; outline-offset: 2px; }
 .skin-list { background: transparent; }
-.skin-list row { border-radius: 6px; }
+.skin-list row { border-radius: 6px; color: @nova_text; }
 .skin-list row:selected { background: @nova_accent_dim; color: @nova_text; }
 .skin-thumb { border-radius: 6px; background: @nova_control; }
 .skin-equip { border-top: 1px solid @nova_border; padding-top: 10px; }
