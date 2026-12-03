@@ -32,7 +32,7 @@ def cover_texture(path, width, height):
 
 
 # Boxes of the three bundled covers inside referencia.png (x, y, width, height).
-DEFAULT_COVERS = ((303, 311, 376, 216), (713, 311, 370, 216), (1116, 311, 377, 216))  # inset: skip the sheet's frame
+DEFAULT_COVERS = ((303, 311, 376, 216), (713, 311, 370, 216), (1116, 352, 377, 175))  # inset: skip the sheet's frame; la tercera arranca más abajo para no incluir el menú «Agregar cuenta» dibujado en la hoja
 
 
 @lru_cache(maxsize=1)

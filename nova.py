@@ -199,7 +199,7 @@ class Nova(
         titlebar.add_css_class("nova-titlebar")
         self.library_query = Gtk.SearchEntry(placeholder_text="Buscar instancias, mods y ajustes", width_chars=40,
                                              max_width_chars=40, css_classes=["top-search"])
-        search = Gtk.Overlay(css_classes=["search-box"], child=self.library_query)
+        search = Gtk.Overlay(css_classes=["search-box"], child=self.library_query, valign=Gtk.Align.CENTER)
         shortcut_hint = label("Ctrl K", "kbd")
         shortcut_hint.set_halign(Gtk.Align.END)
         shortcut_hint.set_valign(Gtk.Align.CENTER)
@@ -233,7 +233,7 @@ class Nova(
         self.switch_box = pill_frame
         self.pill_now = None
         titlebar.pack_start(pill_frame)
-        self.accounts = Gtk.MenuButton(css_classes=["account-switcher"])
+        self.accounts = Gtk.MenuButton(css_classes=["account-switcher"], valign=Gtk.Align.CENTER)
         titlebar.pack_end(self.accounts)
         self.window.set_titlebar(titlebar)
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)

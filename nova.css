@@ -655,3 +655,10 @@ progressbar.neutral-bar trough { min-height: 8px; border-radius: 6px; background
 progressbar.neutral-bar progress { min-height: 8px; border-radius: 6px; background: @nova_bar; }
 .chart { color: @nova_bar; }
 .warm { color: @nova_warm; }
+
+/* Barra superior: selector, buscador y cuenta con 36 px de alto, centrados (igual que las maquetas) */
+.game-switch.seg { padding: 3px; min-height: 30px; }
+.game-switch button.seg-button { min-height: 30px; padding: 0 14px; }
+.search-box { margin: 0 24px; min-width: 460px; }
+.top-search { min-height: 36px; padding-top: 0; padding-bottom: 0; }
+.account-switcher > button { min-height: 36px; padding: 0 12px 0 6px; border-radius: 999px; }
