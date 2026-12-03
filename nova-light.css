@@ -70,3 +70,14 @@ headerbar windowcontrols button.close:hover > image { color: #b4233f; }
 
 .game-play.paid:hover { color: #ffffff; }
 .state-error { background: rgba(180, 35, 63, 0.08); border-color: rgba(180, 35, 63, 0.3); }
+
+.chip-dark { background: rgba(7, 8, 11, 0.72); }
+.statusbar button.dock-link { color: #0b5f77; }
+button.card-play, button.card-play .ico { color: #ffffff; }
+.inst-card:hover { background: #f7f9fb; }
+.crumb-now { color: #eef0f5; }
+.note.note-warn { background: rgba(138, 90, 0, 0.07); border-color: rgba(138, 90, 0, 0.3); }
+button.note-link { color: #0b5f77; }
+.state.state-ok { background: rgba(42, 122, 69, 0.08); border-color: rgba(42, 122, 69, 0.3); }
+.state.state-warn { background: rgba(138, 90, 0, 0.07); border-color: rgba(138, 90, 0, 0.3); }
+.state.state-err { background: rgba(180, 35, 63, 0.06); border-color: rgba(180, 35, 63, 0.3); }

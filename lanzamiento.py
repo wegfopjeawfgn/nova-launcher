@@ -22,3 +22,14 @@ def state_of(step, current, failed=False):
     if step == current:
         return "failed" if failed else ("done" if current == len(STEPS) - 1 else "active")
     return "pending"
+
+
+class Cancelled(Exception):
+    """The person pressed Cancelar before Minecraft's window opened."""
+
+
+def check_cancel(event, message):
+    """Raise Cancelled when `event` is set, except once the game process already exists («Minecraft abierto…»):
+    stopping the worker there would leave Java running without anyone waiting for it."""
+    if event.is_set() and not (message or "").startswith("Minecraft abierto"):
+        raise Cancelled()

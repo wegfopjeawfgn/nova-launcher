@@ -67,7 +67,22 @@ def build_demo():
             write_zip(folder / "game" / "shaderpacks" / "BSL v8.2.zip", {"shaders/final.fsh": "x"})
             write_zip(folder / "game" / "resourcepacks" / "Faithful 64x.zip", {"pack.mcmeta": "{}", "assets/a": "x"})
             write_zip(folder / "game" / "resourcepacks" / "Bare Bones.zip", {"pack.mcmeta": "{}", "assets/a": "x"})
-        library["recent"][folder.name] = now - number * 86_400
+        library["recent"][folder.name] = now - number * 86_400 - 3_600
+        if number == 0:  # mundos, un respaldo de mundo y capturas de ejemplo para la página de la instancia
+            for world, backed in (("Isla del cerezo", True), ("Valle de prueba", False), ("Ciudad nueva", True)):
+                (folder / "game" / "saves" / world).mkdir(parents=True)
+                (folder / "game" / "saves" / world / "level.dat").write_bytes(b"x")
+                if backed:
+                    (folder / "world-backups" / world).mkdir(parents=True)
+                    (folder / "world-backups" / world / "level.dat").write_bytes(b"x")
+            try:
+                from PIL import Image
+                (folder / "game" / "screenshots").mkdir(parents=True)
+                for shot in range(6):
+                    Image.new("RGB", (320, 180), (40 + shot * 25, 90, 160 - shot * 15)).save(
+                        folder / "game" / "screenshots" / f"2026-11-0{shot + 1}_20.15.0{shot}.png")
+            except ImportError:
+                pass
         library["playtime"][folder.name] = seconds
     library["selected"] = "demo0"
     library["favorites"] = ["demo0"]
@@ -152,6 +167,9 @@ def main():
             try:
                 snapshot(dialog or target, out / f"{name}.png")
             except TypeError:  # the window had not been drawn yet: wait a moment and try again, up to three times
+                if os.environ.get("NOVA_CAPTURA_DEBUG"):
+                    import traceback
+                    traceback.print_exc()
                 state["tries"] = state.get("tries", 0) + 1
                 if state["tries"] < 4:
                     GLib.timeout_add(1500, shoot)
@@ -492,7 +510,6 @@ def scene_list(app, state):
         instance = dict(app.instances[folder])
         app.launch_screen_show(folder, instance, app.profile or "Alex")
         app.launch_screen_update("Descargando recursos de Minecraft…")
-        app.launch_view.set_opacity(1.0)
         import os
         if os.environ.get("NOVA_LAUNCH_TEST"):
             out = []
@@ -503,17 +520,17 @@ def scene_list(app, state):
                     out.append(("iniciando", app.launch_step))
                 elif n == 1:
                     app.launch_screen_started(False)
-                    out.append(("abierto", app.launch_step, app.launch_view.get_visible()))
+                    out.append(("abierto", app.launch_step, app.launch_active))
                 elif n == 2:
-                    out.append(("tras-1.4s", app.launch_view.get_visible()))
+                    out.append(("tras-1.4s", app.launch_active))
                     app.launch_screen_show(folder, instance, "Alex")
                     app.launch_screen_update("Descargando recursos de Minecraft…")
                     app.launch_screen_finished(True, "Minecraft terminó con código 1.")
-                    out.append(("fallo", app.launch_failed, app.launch_log.get_visible(), app.launch_view.get_visible()))
+                    out.append(("fallo", app.launch_failed, app.launch_panel.get('log') is not None and app.launch_panel['log'].get_visible(), app.launch_active))
                     app.launch_screen_hide()
                     app.preferences = {**app.preferences, "launch_screen": False}
                     app.launch_screen_show(folder, instance, "Alex")
-                    out.append(("desactivada", app.launch_view.get_visible()))
+                    out.append(("desactivada", app.launch_active))
                     print("LAUNCHTEST", out)
                     return False
                 GLib.timeout_add(1700 if n == 1 else 100, step, n + 1)
@@ -571,7 +588,21 @@ def scene_list(app, state):
     def tall():
         app.window.set_default_size(1280, 1180)
 
+    def instance_tab(tab):
+        def run():
+            app.choose_game("minecraft", save=False)
+            app.leave_page()
+            app.open_instance(app.selected, tab)
+        return run
+
     return [
+        ("instancia", instance_tab("resumen"), 1500),
+        ("instancia-contenido", instance_tab("contenido"), 1500),
+        ("instancia-mundos", instance_tab("mundos"), 1500),
+        ("instancia-servidores", instance_tab("servidores"), 1500),
+        ("instancia-capturas", instance_tab("capturas"), 1500),
+        ("instancia-salud", instance_tab("salud"), 2500),
+        ("instancia-ajustes", instance_tab("ajustes"), 1500),
         ("juegos", app.show_games, 3500),
         ("roblox", lambda: (signed(), app.choose_game("roblox", save=False)), 4000),
         ("roblox-favoritos", roblox_favs, 4000),

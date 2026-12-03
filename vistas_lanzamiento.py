@@ -1,12 +1,15 @@
 """Nova window: the start screen shown while Minecraft opens (animated logo, steps and the real progress message)."""
 import math
+import threading
+import time
 
 import cairo
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import GLib, Gtk
+from gi.repository import GLib, Gtk, Pango
 
+import i18n
 import lanzamiento
 import motor
 from widgets import button, cascade, instance_art, label, ms, tween
@@ -29,46 +32,17 @@ def star_path(cr, cx, cy, radius):
 
 class LanzamientoMixin:
     def setup_launch_screen(self, frame):
-        """Add the (hidden) start screen over the main window."""
+        """Estado del lanzamiento. Desde la 1.18 no hay velo sobre la ventana: el avance se ve en la página de la
+        instancia (panel con pasos y registro en vivo) y en el dock de actividad."""
         self.launch_step = 0
         self.launch_failed = False
-        self.launch_started_at = 0.0
+        self.launch_active = False
+        self.launch_lines = []
         self.launch_hide_id = 0
-        self.launch_view = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, halign=Gtk.Align.FILL, valign=Gtk.Align.FILL,
-                                   css_classes=["launch-screen"], visible=False)
-        self.launch_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, halign=Gtk.Align.CENTER,
-                                   valign=Gtk.Align.CENTER, vexpand=True, css_classes=["launch-card"])
-        self.launch_art = Gtk.Box(halign=Gtk.Align.CENTER)
-        self.launch_card.append(self.launch_art)
-        self.launch_orbit = Gtk.DrawingArea(content_width=124, content_height=124, halign=Gtk.Align.CENTER)
-        self.launch_orbit.set_draw_func(self.draw_orbit)
-        self.launch_card.append(self.launch_orbit)
-        self.launch_title = label("", "heading")
-        self.launch_title.set_xalign(0.5)
-        self.launch_card.append(self.launch_title)
-        self.launch_sub = label("", "muted")
-        self.launch_sub.set_xalign(0.5)
-        self.launch_card.append(self.launch_sub)
-        self.launch_steps = Gtk.DrawingArea(content_width=300, content_height=4 * 34, halign=Gtk.Align.CENTER,
-                                            margin_top=8)
-        self.launch_steps.set_draw_func(self.draw_steps)
-        self.launch_card.append(self.launch_steps)
-        self.launch_message = label("", "muted")
-        self.launch_message.set_xalign(0.5)
-        self.launch_message.set_wrap(True)
-        self.launch_message.set_max_width_chars(46)
-        self.launch_card.append(self.launch_message)
-        actions = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER, margin_top=6)
-        self.launch_hide = button("Ocultar", self.launch_screen_hide, "quiet-button")
-        self.launch_log = button("Ver registro", self.launch_open_log, "quiet-button")
-        self.launch_log.set_visible(False)
-        actions.append(self.launch_log)
-        actions.append(self.launch_hide)
-        self.launch_card.append(actions)
-        self.launch_view.append(self.launch_card)
-        self.launch_view.update_property([Gtk.AccessibleProperty.LABEL], ["Iniciando Minecraft"])
-        frame.add_overlay(self.launch_view)
-        self.launch_orbit.add_tick_callback(self.launch_tick)
+        self.launch_folder = None
+        self.launch_info = {}
+        self.launch_cancel = threading.Event()
+        self.launch_panel = {}
 
     # ---- start veil
     def play_intro(self, frame, nav, blocks):
@@ -183,15 +157,6 @@ class LanzamientoMixin:
             veil.connect("map", begin)
 
     # ---- drawing
-    def launch_tick(self, widget, clock):
-        if self.launch_view.get_visible():
-            fade = 1.0 if not self.animations_on() else min(1.0, (clock.get_frame_time() / 1e6 - self.launch_started_at) / 0.3)
-            self.launch_view.set_opacity(fade if self.launch_hide_id == 0 else self.launch_view.get_opacity())
-            if self.animations_on():
-                widget.queue_draw()
-                self.launch_steps.queue_draw()
-        return GLib.SOURCE_CONTINUE
-
     def launch_ink(self):
         """Text colour on the start card: it follows the theme, the card does."""
         return (0.07, 0.08, 0.10) if self.light_active else (0.93, 0.94, 0.96)
@@ -224,98 +189,55 @@ class LanzamientoMixin:
         star_path(cr, cx, cy, 30 + 2 * glow)
         cr.fill()
 
-    def draw_steps(self, area, cr, width, height):
-        t = GLib.get_monotonic_time() / 1e6 if self.animations_on() else 0.0
-        accent, dim = (0.56, 0.84, 0.91), (0.45, 0.49, 0.58)
-        for index, name in enumerate(lanzamiento.STEPS):
-            state = lanzamiento.state_of(index, self.launch_step, self.launch_failed)
-            cy = index * 34 + 17
-            cx = 18
-            cr.new_path()
-            if state == "done":
-                cr.set_source_rgb(*accent)
-                cr.arc(cx, cy, 11, 0, 2 * math.pi)
-                cr.fill()
-                cr.set_source_rgb(0.03, 0.09, 0.11)
-                cr.set_line_width(2.4)
-                cr.set_line_cap(cairo.LINE_CAP_ROUND)
-                cr.move_to(cx - 5, cy + 0.5)
-                cr.line_to(cx - 1.5, cy + 4)
-                cr.line_to(cx + 5.5, cy - 4)
-                cr.stroke()
-            elif state == "active":
-                cr.set_source_rgba(*accent, 0.25)
-                cr.set_line_width(2.4)
-                cr.arc(cx, cy, 10, 0, 2 * math.pi)
-                cr.stroke()
-                cr.set_source_rgb(*accent)
-                cr.arc(cx, cy, 10, t * 4, t * 4 + 1.6)
-                cr.stroke()
-            elif state == "failed":
-                cr.set_source_rgb(1.0, 0.66, 0.6)
-                cr.set_line_width(2.4)
-                cr.arc(cx, cy, 10, 0, 2 * math.pi)
-                cr.stroke()
-                cr.move_to(cx - 4, cy - 4)
-                cr.line_to(cx + 4, cy + 4)
-                cr.move_to(cx + 4, cy - 4)
-                cr.line_to(cx - 4, cy + 4)
-                cr.stroke()
-            else:
-                cr.set_source_rgba(*dim, 0.7)
-                cr.set_line_width(1.6)
-                cr.arc(cx, cy, 9, 0, 2 * math.pi)
-                cr.stroke()
-            cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL,
-                                cairo.FONT_WEIGHT_BOLD if state == "active" else cairo.FONT_WEIGHT_NORMAL)
-            cr.new_path()
-            cr.set_font_size(15)
-            cr.set_source_rgba(*self.launch_ink() if state in ("active", "done") else dim, 1.0 if state != "pending" else 0.85)
-            cr.move_to(cx + 24, cy + 5)
-            cr.show_text(name)
-
     # ---- life cycle
     def launch_screen_enabled(self):
         return self.preferences.get("launch_screen", True)
 
     def launch_screen_show(self, folder, instance, profile):
-        if not self.launch_screen_enabled():
-            return
+        """Empieza a mostrar el avance: el dock siempre; el panel de la página, si la pantalla de inicio está activa."""
         if self.launch_hide_id:
             GLib.source_remove(self.launch_hide_id)
             self.launch_hide_id = 0
-        while child := self.launch_art.get_first_child():
-            self.launch_art.remove(child)
-        art = instance_art(instance, 280, 96)
-        art.set_halign(Gtk.Align.CENTER)
-        self.launch_art.append(art)
+        self.launch_step, self.launch_failed, self.launch_active = 0, False, True
+        self.launch_folder = folder
+        self.launch_lines = []
+        self.launch_cancel.clear()
         loader = motor.LOADERS.get(instance.get("loader"), instance.get("loader", ""))
-        self.launch_title.set_text(instance["name"])
-        self.launch_sub.set_text(f"Minecraft {instance['version']} · {loader} · {profile}")
-        self.launch_step, self.launch_failed = 0, False
-        self.launch_log.set_visible(False)
-        self.launch_hide.set_label("Ocultar")
-        self.launch_message.set_text("Preparando Minecraft…")
-        self.launch_started_at = GLib.get_monotonic_time() / 1e6
-        self.launch_view.set_opacity(0.0)
-        self.launch_view.set_visible(True)
-        self.launch_orbit.queue_draw()
+        self.launch_info = {"name": instance["name"], "profile": profile,
+                            "sub": f"Minecraft {instance['version']} · {loader} · {profile}"}
+        self.launch_log_line("Preparando Minecraft…", nova=True)
+        self.launch_dock()
+        if self.launch_screen_enabled():
+            if not (self.current_page and self.current_page[0].get_title() == instance["name"]):
+                self.open_instance(folder)
+            else:
+                self.launch_mount(folder)
+
+    def launch_log_line(self, text, nova=False):
+        stamp = time.strftime("%H:%M:%S")
+        if not self.launch_lines or self.launch_lines[-1][1] != text:
+            self.launch_lines.append((stamp, text, nova))
+            del self.launch_lines[:-200]
 
     def launch_screen_update(self, message):
-        if not self.launch_view.get_visible() or self.launch_failed:
+        if not self.launch_active or self.launch_failed:
             return
         step, text = lanzamiento.stage(message)
         self.launch_step = max(self.launch_step, step)
-        self.launch_message.set_text(text)
-        self.launch_steps.queue_draw()
+        self.launch_info["message"] = text
+        self.launch_log_line(text, nova=True)
+        self.launch_dock()
+        self.launch_render()
 
     def launch_screen_started(self, minimized):
-        """Minecraft's window is open: show the last step, then get out of the way."""
-        if not self.launch_view.get_visible():
+        """La ventana de Minecraft está abierta: se muestra el último paso y el panel se retira."""
+        if not self.launch_active:
             return
         self.launch_step = len(lanzamiento.STEPS) - 1
-        self.launch_message.set_text("Minecraft se abrió. ¡A jugar!")
-        self.launch_steps.queue_draw()
+        self.launch_info["message"] = "Minecraft se abrió. ¡A jugar!"
+        self.launch_log_line("Minecraft se abrió. ¡A jugar!", nova=True)
+        self.launch_dock()
+        self.launch_render()
         self.launch_hide_id = GLib.timeout_add(150 if minimized else ms(1400), self._launch_fade)
 
     def _launch_fade(self):
@@ -324,30 +246,203 @@ class LanzamientoMixin:
         return False
 
     def launch_screen_failed(self, message):
-        if not self.launch_view.get_visible():
-            return
         self.launch_failed = True
-        self.launch_message.set_text(message)
-        self.launch_log.set_visible(True)
-        self.launch_hide.set_label("Cerrar")
-        self.launch_view.set_opacity(1.0)
-        self.launch_steps.queue_draw()
+        self.launch_info["message"] = message
+        self.launch_dock()
+        self.launch_render()
 
     def launch_screen_hide(self):
         if self.launch_hide_id:
             GLib.source_remove(self.launch_hide_id)
             self.launch_hide_id = 0
-        self.launch_view.set_visible(False)
+        self.launch_active = False
+        panel = self.launch_panel.get("root")
+        if panel is not None and panel.get_parent() is not None:
+            panel.get_parent().remove(panel)
+        self.launch_panel = {}
+        for part in getattr(self, "instance_body", ()):
+            part.set_visible(True)
+        self.launch_dock()
 
     def launch_screen_finished(self, failed, message):
-        """The game process ended: a failed start stays on screen with the reason, a normal end just hides it."""
-        if failed and self.launch_view.get_visible() and self.launch_step < len(lanzamiento.STEPS) - 1:
+        """El proceso terminó: un inicio fallido deja el panel con el motivo; un final normal lo retira."""
+        if not self.launch_active:
+            self.launch_dock()
+            return
+        if failed and self.launch_step < len(lanzamiento.STEPS) - 1:
             self.launch_screen_failed(message)
         else:
             self.launch_screen_hide()
 
+    def launch_cancel_now(self):
+        """Cancelar: corta en el próximo aviso del lanzador, antes de que Minecraft abra su ventana."""
+        if self.launch_active and self.launch_step < len(lanzamiento.STEPS) - 1:
+            self.launch_cancel.set()
+            self.launch_info["message"] = "Cancelando… termina el paso actual."
+            self.launch_log_line("Cancelando… termina el paso actual.", nova=True)
+            self.launch_render()
+            self.status.set_text("Cancelando el inicio…")
+
     def launch_open_log(self):
-        folder = getattr(self, "failed_log", None)
+        folder = getattr(self, "failed_log", None) or (self.launch_folder / "minecraft.log" if self.launch_folder else None)
         if folder:
             import consola
             consola.open_console(self.window, folder)
+
+    # ---- dock
+    def launch_dock(self):
+        running = self.launch_active and not self.launch_failed
+        self.dock_progress.set_visible(running)
+        self.dock_step.set_visible(running)
+        if running:
+            step = self.launch_step
+            self.dock_progress.set_fraction(min(1.0, (step + 0.5) / len(lanzamiento.STEPS)) if step < 3 else 1.0)
+            self.dock_step.set_text(f"{i18n.tr(lanzamiento.STEPS[step])} · " + i18n.tr(f"paso {step + 1} de {len(lanzamiento.STEPS)}"))
+            self.status.set_text(i18n.tr(f"Iniciando {self.launch_info.get('name', '')}") if step < 3
+                                 else i18n.tr(f"En juego · {self.launch_info.get('name', '')}"))
+        self.update_home()
+
+    # ---- panel de la página de instancia
+    def launch_mount(self, folder):
+        """Pone el panel de avance en la página de esa instancia (si es la que está abierta)."""
+        slot = getattr(self, "instance_slot", None)
+        if slot is None or not self.launch_active or self.launch_folder != folder:
+            return
+        old = self.launch_panel.get("root")
+        if old is not None and old.get_parent() is not None:
+            old.get_parent().remove(old)
+        self.launch_panel = self.build_launch_panel(folder)
+        slot.append(self.launch_panel["root"])
+        for part in getattr(self, "instance_body", ()):  # durante el inicio la página muestra solo el avance
+            part.set_visible(False)
+        self.launch_render()
+
+    def build_launch_panel(self, folder):
+        info = self.launch_info
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16, css_classes=["launch-box"])
+        card = Gtk.Box(spacing=24, css_classes=["launch-card"])
+        orbit = Gtk.DrawingArea(content_width=110, content_height=110, valign=Gtk.Align.CENTER)
+        orbit.set_draw_func(self.draw_orbit)
+        orbit.add_tick_callback(lambda w, _c: (w.queue_draw(), GLib.SOURCE_CONTINUE)[1]
+                                if w.get_mapped() and self.animations_on() else GLib.SOURCE_CONTINUE)
+        card.append(orbit)
+        middle = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, hexpand=True, valign=Gtk.Align.CENTER)
+        head = Gtk.Box(spacing=10)
+        title = label("Iniciando Minecraft", "launch-title")
+        head.append(title)
+        chip = Gtk.Label(label="", css_classes=["state", "state-run"])
+        head.append(chip)
+        middle.append(head)
+        sub = label(info.get("sub", ""), "muted")
+        sub.set_ellipsize(Pango.EllipsizeMode.END)
+        middle.append(sub)
+        steps = Gtk.Box(spacing=14, homogeneous=True, margin_top=8)
+        widgets = []
+        for name in lanzamiento.STEPS:
+            column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            top = Gtk.Box(spacing=8)
+            mark = Gtk.Box(css_classes=["step-mark"], valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER)
+            top.append(mark)
+            top.append(label(name, "step-name"))
+            column.append(top)
+            bar = Gtk.ProgressBar(css_classes=["step-bar"])
+            column.append(bar)
+            caption = label("", "step-caption")
+            caption.set_ellipsize(Pango.EllipsizeMode.END)
+            column.append(caption)
+            steps.append(column)
+            widgets.append((mark, bar, caption))
+        middle.append(steps)
+        card.append(middle)
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, valign=Gtk.Align.CENTER,
+                        css_classes=["launch-side"])
+        note = Gtk.Box(spacing=10, css_classes=["note"])
+        note_text = label("Cuando se abra el juego, Nova queda abierto. Lo cambiás en Ajustes → Juego.", "muted")
+        note_text.set_wrap(True)
+        note_text.set_max_width_chars(34)
+        note.append(note_text)
+        right.append(note)
+        buttons = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+        log_button = button("Ver registro", self.launch_open_log)
+        cancel = button("Cancelar", self.launch_cancel_now, "danger")
+        close = button("Cerrar", self.launch_screen_hide)
+        buttons.append(log_button)
+        buttons.append(cancel)
+        buttons.append(close)
+        right.append(buttons)
+        card.append(right)
+        root.append(card)
+        lower = Gtk.Box(spacing=20)
+        log_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, hexpand=True)
+        log_head = Gtk.Box(spacing=10)
+        log_head.append(label("Registro en vivo", "section-title"))
+        log_head.append(label("últimas líneas", "card-meta-row"))
+        log_head.append(Gtk.Box(hexpand=True))
+        log_head.append(button("Copiar", self.launch_copy_log, "quiet-button"))
+        log_card.append(log_head)
+        console = Gtk.Label(xalign=0, yalign=0, selectable=True, css_classes=["console"], wrap=True,
+                            wrap_mode=Pango.WrapMode.WORD_CHAR)
+        console.set_size_request(-1, 150)
+        log_card.append(console)
+        lower.append(log_card)
+        match = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, css_classes=["side-column"])
+        match.append(label("Esta partida", "section-title"))
+        facts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["card-box", "data-card"])
+        values = {}
+        backup = self.last_backups().get(folder.name)
+        from vistas_biblioteca import respaldos_ago
+        mods = 0 if self.instances.get(folder, {}).get("client") == "pomme" else len(
+            __import__("biblioteca").content_files(folder, "mod"))
+        for key, text in (("Cuenta", info.get("profile", "")),
+                          ("Respaldo", (i18n.tr("Último respaldo") + " · " + respaldos_ago(backup["created"])) if backup
+                           else i18n.tr("Sin respaldos")),
+                          ("Mods", i18n.tr(f"{mods} instalados"))):
+            row = Gtk.Box(spacing=12, css_classes=["kv-row"])
+            name = label(key, "kv-key")
+            name.set_size_request(84, -1)
+            row.append(name)
+            value = label(text, "kv-value")
+            value.set_ellipsize(Pango.EllipsizeMode.END)
+            row.append(value)
+            facts.append(row)
+        match.append(facts)
+        lower.append(match)
+        root.append(lower)
+        return {"root": root, "title": title, "chip": chip, "sub": sub, "steps": widgets, "console": console,
+                "cancel": cancel, "close": close, "log": log_button}
+
+    def launch_copy_log(self):
+        text = "\n".join(f"{stamp} {line}" for stamp, line, _ in self.launch_lines)
+        self.window.get_clipboard().set(text)
+
+    def launch_render(self):
+        panel = self.launch_panel
+        if not panel or panel["root"].get_parent() is None:
+            return
+        failed = self.launch_failed
+        names = [i18n.tr(n) for n in lanzamiento.STEPS]
+        panel["title"].set_text(i18n.tr("No se pudo iniciar Minecraft") if failed else i18n.tr("Iniciando Minecraft"))
+        panel["chip"].set_text(("Error" if failed else lanzamiento.STEPS[self.launch_step]))
+        for index, (mark, bar, caption) in enumerate(panel["steps"]):
+            state = lanzamiento.state_of(index, self.launch_step, failed)
+            for key in ("done", "active", "failed", "pending"):
+                (mark.add_css_class if key == state else mark.remove_css_class)("step-" + key)
+            bar.set_fraction({"done": 1.0, "active": 0.5, "failed": 0.5, "pending": 0.0}[state])
+            caption.set_text(self.launch_info.get("message", "") if state in ("active", "failed") else "")
+        playing = self.launch_step >= len(lanzamiento.STEPS) - 1
+        panel["cancel"].set_visible(not failed and not playing)
+        panel["close"].set_visible(failed)
+        panel["log"].set_visible(failed or playing)
+        # registro: las líneas de Nova y, cuando ya existe, el final del registro del juego
+        lines = [f"{stamp}  [Nova] {text}" for stamp, text, _ in self.launch_lines[-12:]]
+        log = (self.launch_folder / "minecraft.log") if self.launch_folder else None
+        try:
+            if log and log.is_file():
+                with log.open("rb") as handle:
+                    handle.seek(max(0, log.stat().st_size - 4000))
+                    tail = handle.read().decode("utf-8", "replace").splitlines()[-8:]
+                lines += [line[:160] for line in tail]
+        except OSError:
+            pass
+        panel["console"].set_text("\n".join(lines[-14:]))
+        panel["console"].set_label("\n".join(lines[-14:]))

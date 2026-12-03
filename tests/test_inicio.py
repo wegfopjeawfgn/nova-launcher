@@ -15,6 +15,13 @@ def cards(**kwargs):
 
 
 class HomeTests(unittest.TestCase):
+    def test_when_text(self):
+        from datetime import datetime
+        now = datetime(2026, 12, 3, 12, 0).timestamp()
+        self.assertEqual(inicio.when_text(now, datetime(2026, 12, 3, 8, 5).timestamp()), "hoy, 08:05")
+        self.assertEqual(inicio.when_text(now, datetime(2026, 12, 2, 22, 40).timestamp()), "ayer, 22:40")
+        self.assertEqual(inicio.when_text(now, now - 3 * 86400), "hace 3 días")
+
     def test_ago(self):
         self.assertEqual(inicio.ago(5), "hace un momento")
         self.assertEqual(inicio.ago(90), "hace 1 min")

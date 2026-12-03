@@ -5,10 +5,12 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import GLib, Gtk
 
 import i18n
+from iconos import Ico
 from widgets import button, label, ms
 
-NAV_ALIASES = {"Sesiones de juego": "Sesiones", "Editor de skins": "Skins", "Explorar Modrinth": "Explorar",
-               "Modpacks en Modrinth": "Modpacks"}
+NAV_ALIASES = {"Sesiones de juego": "Biblioteca", "Editor de skins": "Skins", "Explorar Modrinth": "Descubrir",
+               "Modpacks en Modrinth": "Descubrir", "CurseForge": "Descubrir", "Almacenamiento": "Descargas",
+               "Instancias": "Biblioteca", "Salud de la instancia": "Salud"}
 
 
 class PaginasMixin:
@@ -32,16 +34,17 @@ class PaginasMixin:
         child = win.get_child()
         win.set_child(None)
         title = win.get_title() or ""
-        header = Gtk.Box(spacing=12, css_classes=["page-header"])
-        back = button("", lambda: self.leave_page(win), "quiet-button")
-        content = Gtk.Box(spacing=6)
-        content.append(Gtk.Image.new_from_icon_name("go-previous-symbolic"))
-        content.append(label("Volver"))
-        back.set_child(content)
-        back.update_property([Gtk.AccessibleProperty.LABEL], ["Volver a la biblioteca"])
-        header.append(back)
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["page"])
-        page.append(header)
+        if not getattr(win, "bare", False):  # la página de instancia trae su propia cabecera con migas de pan
+            header = Gtk.Box(spacing=12, css_classes=["page-header"])
+            back = button("", lambda: self.leave_page(win), "quiet-button")
+            content = Gtk.Box(spacing=6)
+            content.append(Ico("back", 14))
+            content.append(label("Volver"))
+            back.set_child(content)
+            back.update_property([Gtk.AccessibleProperty.LABEL], ["Volver a la biblioteca"])
+            header.append(back)
+            page.append(header)
         child.set_vexpand(True)
         child.set_hexpand(True)
         page.append(child)
@@ -55,7 +58,7 @@ class PaginasMixin:
         win.present = lambda: None
         win.close = lambda: self.leave_page(win)
         win.destroy = lambda: self.leave_page(win, force=True)
-        self.mark_nav(NAV_ALIASES.get(title, title))
+        self.mark_nav(getattr(win, "nav_title", None) or NAV_ALIASES.get(title, title))
 
     def leave_page(self, win=None, force=False, switch=True):
         if not self.current_page or (win is not None and self.current_page[0] is not win):
@@ -66,7 +69,7 @@ class PaginasMixin:
         self.current_page = None
         if switch:
             self.page_stack.set_visible_child_name("roblox" if getattr(self, "current_game", None) == "roblox" else "library")
-            self.mark_nav("Instancias")
+            self.mark_nav("Biblioteca")
         GLib.timeout_add(ms(300), lambda: (page.get_parent() is self.page_stack and self.page_stack.remove(page), False)[1])
         return True
 
@@ -75,8 +78,6 @@ class PaginasMixin:
         for item in self.nav_items:
             on = title in [w.get_label() for w in _labels(item)]
             (item.add_css_class if on else item.remove_css_class)("nav-active")
-            if on and item in self.more_items:
-                self.more_revealer.set_reveal_child(True)
 
 
 def _labels(widget):
