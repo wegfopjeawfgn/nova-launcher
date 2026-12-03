@@ -1093,7 +1093,6 @@
  "Nova está ocupada con otra operación. Esperá a que termine y probá de nuevo.": "Nova is busy with another operation. Wait for it to finish and try again.",
  "Nova está ocupada. Esperá a que termine la operación actual.": "Nova is busy. Wait for the current operation to finish.",
  "Nova guarda solo en tu computadora: la fecha y hora de inicio, la duración, el tiempo de arranque, si terminó bien y el identificador de la instancia. Nada sale de tu computadora y podés borrarlo cuando quieras.": "Nova only stores this on your computer: the start date and time, the duration, the startup time, whether it finished successfully, and the instance ID. Nothing leaves your computer, and you can delete it anytime.",
- "Nova lee los metadatos de cada mod y revisa la instalación. Solo avisa de problemas que puede comprobar; no cambia nada sin que lo confirmes.": "Nova reads each mod's metadata and checks the installation. It only reports problems it can verify; it doesn't change anything unless you confirm.",
  "Nova lo descarga desde github.com/PommeMC/Client y comprueba su suma SHA-256 antes de abrirlo.": "Nova downloads it from github.com/PommeMC/Client and checks its SHA-256 checksum before opening it.",
  "Nova los apaga con calma (guardando el mundo) antes de cerrar.": "Nova shuts them down gently (saving the world) before closing.",
  "Nova no puede saber si este juego permite servidores privados ni cuánto cuestan: Roblox solo lo muestra con tu sesión. En la página del juego, la pestaña «Servidores» te dice si hay, si son gratis o de pago, y ahí los creás y los administrás.": "Nova can't tell whether this game allows private servers or how much they cost: Roblox only shows that when you're signed in. On the game page, the \"Servers\" tab tells you whether they exist and whether they're free or paid, and that's where you create and manage them.",
@@ -1808,5 +1807,7 @@
  "Usa {}: esta instancia es {}.{}": "Uses {}: this instance is {}.{}",
  " Probá con «{}».": " Try «{}».",
  "No se puede comprobar desde Nova (red local o privada).": "Cannot be checked from Nova (local or private network).",
- "No responde. ¿Está encendido?": "No response. Is it on?"
+ "No responde. ¿Está encendido?": "No response. Is it on?",
+ "Nova revisa mods, Java y memoria antes de que el juego falle. No borra nada: desactiva y te dice cómo volver atrás.": "Nova checks mods, Java and memory before the game fails. It deletes nothing: it disables and tells you how to go back.",
+ "Desactivar renombra el archivo a .jar.disabled: no se borra nada y podés reactivarlo.": "Disabling renames the file to .jar.disabled: nothing is deleted and you can re-enable it."
 }
