@@ -97,6 +97,12 @@ def build_demo():
         import hashlib
         good = hashlib.sha256(b"x").hexdigest()
         (backup / "backup-manifest.json").write_text(json.dumps({"data.txt": [1, "0" * 64 if broken else good]}), encoding="utf-8")
+    sessions = []
+    for index in range(14):
+        sessions.append({"instance": "demo0" if index % 3 else "demo1", "seconds": 1800 + index * 400,
+                         "start": (datetime.now().astimezone() - timedelta(days=index, hours=2)).isoformat(timespec="seconds"),
+                         "launch": 17.0 + index % 4, "ok": index != 5})
+    (root / "insights.json").write_text(json.dumps(sessions), encoding="utf-8")
     library["selected"] = "demo0"
     library["favorites"] = ["demo0"]
     (root / "library.json").write_text(json.dumps(library), encoding="utf-8")

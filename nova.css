@@ -648,3 +648,10 @@ progressbar.dock-bar { min-width: 200px; }
 .note.note-err { background: rgba(255, 169, 154, 0.08); border-color: rgba(255, 169, 154, 0.3); }
 .note.note-err .ico { color: @nova_danger; }
 .thumb-sm { border-radius: 6px; }
+
+/* Estadísticas */
+.bar-row { padding: 6px 0; }
+progressbar.neutral-bar trough { min-height: 8px; border-radius: 6px; background: @nova_control; }
+progressbar.neutral-bar progress { min-height: 8px; border-radius: 6px; background: @nova_bar; }
+.chart { color: @nova_bar; }
+.warm { color: @nova_warm; }
