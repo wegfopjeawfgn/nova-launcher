@@ -71,7 +71,8 @@ headerbar windowcontrols button.close:hover > image { color: #b4233f; }
 .game-play.paid:hover { color: #ffffff; }
 .state-error { background: rgba(180, 35, 63, 0.08); border-color: rgba(180, 35, 63, 0.3); }
 
-.chip-dark { background: rgba(7, 8, 11, 0.72); }
+.chip-dark { background: rgba(7, 8, 11, 0.72); color: #eef0f5; }
+.chip-dark label, .hero label.chip-dark, label.chip.chip-dark { color: #eef0f5; }
 .statusbar button.dock-link { color: #0b5f77; }
 button.card-play, button.card-play .ico { color: #ffffff; }
 .inst-card:hover { background: #f7f9fb; }
