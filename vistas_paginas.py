@@ -58,7 +58,7 @@ class PaginasMixin:
         win.present = lambda: None
         win.close = lambda: self.leave_page(win)
         win.destroy = lambda: self.leave_page(win, force=True)
-        self.mark_nav(getattr(win, "nav_title", None) or NAV_ALIASES.get(title, title))
+        self.mark_nav(getattr(win, "nav_title", None) or NAV_ALIASES.get(title) or ("Descubrir" if "Modrinth" in title else title))
 
     def leave_page(self, win=None, force=False, switch=True):
         if not self.current_page or (win is not None and self.current_page[0] is not win):
