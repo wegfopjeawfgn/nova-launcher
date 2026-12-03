@@ -1809,5 +1809,7 @@
  "No se puede comprobar desde Nova (red local o privada).": "Cannot be checked from Nova (local or private network).",
  "No responde. ¿Está encendido?": "No response. Is it on?",
  "Nova revisa mods, Java y memoria antes de que el juego falle. No borra nada: desactiva y te dice cómo volver atrás.": "Nova checks mods, Java and memory before the game fails. It deletes nothing: it disables and tells you how to go back.",
- "Desactivar renombra el archivo a .jar.disabled: no se borra nada y podés reactivarlo.": "Disabling renames the file to .jar.disabled: nothing is deleted and you can re-enable it."
+ "Desactivar renombra el archivo a .jar.disabled: no se borra nada y podés reactivarlo.": "Disabling renames the file to .jar.disabled: nothing is deleted and you can re-enable it.",
+ "Seguir jugando": "Keep playing",
+ "Populares": "Popular"
 }

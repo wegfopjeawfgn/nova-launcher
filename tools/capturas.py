@@ -578,6 +578,12 @@ def scene_list(app, state):
         app.choose_game("roblox", save=False)
         app.roblox_open_tab("favs")
 
+    def roblox_home():
+        signed()
+        app.preferences = {**app.preferences, "roblox_recent": app.roblox_data.get("top-trending", [])[:4]}
+        app.choose_game("roblox", save=False)
+        app.roblox_render_recent()
+
     def local_list():
         app.choose_game("minecraft", save=False)
         local_demo()
@@ -640,7 +646,7 @@ def scene_list(app, state):
         ("instancia-salud", instance_tab("salud"), 2500),
         ("instancia-ajustes", instance_tab("ajustes"), 1500),
         ("juegos", app.show_games, 3500),
-        ("roblox", lambda: (signed(), app.choose_game("roblox", save=False)), 4000),
+        ("roblox", roblox_home, 4000),
         ("roblox-favoritos", roblox_favs, 4000),
         ("roblox-amigos", roblox_friends_scene, 4000),
         ("roblox-sesion", roblox_login_scene, 4000),

@@ -231,6 +231,9 @@ class JuegosMixin:
         content.append(label(note, "muted" if state == "ready" else "status-error"))
         content.append(self._account_bar())
         content.append(self._friends_strip())
+        self.roblox_recent_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        content.append(self.roblox_recent_box)
+        content.append(label("Populares", "section-title"))
         tabs = Gtk.Box(spacing=6)
         self.roblox_tabs = {}
         for key, name in roblox.CATEGORIES + MY_TABS:
@@ -264,6 +267,7 @@ class JuegosMixin:
         for name, tab in self.roblox_tabs.items():
             tab.set_css_classes(["game-tab", "active"] if name == key else ["game-tab"])
         self.roblox_serial += 1
+        self.roblox_render_recent()
         if key in ("favs", "recent"):
             games = self.preferences.get("roblox_favs" if key == "favs" else "roblox_recent", [])
             empty = ("Todavía no marcaste favoritos: tocá la estrella de un juego." if key == "favs"
@@ -276,6 +280,26 @@ class JuegosMixin:
             self.roblox_fetch_icons(self.roblox_serial, games, "")
         else:
             self.roblox_load("", key)
+
+    def roblox_render_recent(self):
+        """«Seguir jugando»: los últimos juegos abiertos desde Nova (dato real), solo en el inicio."""
+        box = self.roblox_recent_box
+        while (child := box.get_first_child()):
+            box.remove(child)
+        games = self.preferences.get("roblox_recent", [])[:4]
+        box.set_visible(bool(games) and self.roblox_tab in dict(roblox.CATEGORIES))
+        if not games:
+            return
+        box.append(label("Seguir jugando", "section-title"))
+        row = Gtk.Box(spacing=12, homogeneous=True)
+        for game in games:
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, css_classes=["game-card"])
+            name = label(game["name"], "card-label")
+            name.set_ellipsize(3)
+            card.append(name)
+            card.append(button("Jugar", lambda g=game: self.roblox_play(g), "game-play"))
+            row.append(card)
+        box.append(row)
 
     def roblox_submit(self, text):
         place = roblox.parse_place(text)
