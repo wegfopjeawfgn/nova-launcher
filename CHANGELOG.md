@@ -1,5 +1,25 @@
 # Cambios
 
+## 1.18.0
+Rediseño completo de la interfaz, hecho a partir de las maquetas aprobadas. Se verificó corriendo Nova y comparando capturas con las maquetas (tema oscuro y, en las pantallas principales, el claro).
+- **Estructura**: lateral de nueve filas en tres grupos (Biblioteca, Descubrir y Skins; Multijugador; Cuidado) de 224 px, con Descubrir que reúne Modrinth, CurseForge y modpacks y Descargas que absorbe Almacenamiento. Barra de actividad de 40 px abajo con el paso del lanzamiento, las descargas y el último respaldo. Cuatro radios (16, 10, 6 y píldora), tokens `ok` y `bar`, íconos de trazo nuevos y una sola acción principal por vista.
+- **Biblioteca**: «Seguí donde dejaste», filtros Todas, Favoritas, Con mods y Vanilla, orden por última partida o nombre, grilla o lista y aviso de Salud en el encabezado.
+- **Página de instancia**: pestañas Resumen, Contenido, Mundos, Servidores, Capturas, Salud y Ajustes. Jugar, el avance y el botón **Cancelar** viven en la propia página y en el dock.
+- **Capturas** (nueva): muestra las capturas de pantalla reales de la instancia (`screenshots/`).
+- **Cuenta por instancia** (nueva): cada instancia puede jugar con una cuenta distinta; se elige en Cuentas y se ve en la página de la instancia.
+- **Cancelar un inicio** (nuevo): corta la preparación (descargas y archivos) antes de que Java abra; una vez abierto Minecraft ya no se puede cancelar desde Nova.
+- **Respaldos**: estados Íntegro, Sin verificar y Dañado, «Verificar todos» y un panel para restaurar como instancia nueva.
+- **Estadísticas**: período de 7 días, 30 días o todo, gráfico de los últimos 14 días y memoria del equipo.
+- **Ajustes**: índice a la izquierda, búsqueda, **guardado al instante** con «Deshacer» en el dock (sin Cancelar/Guardar) y tema **Sistema** (sigue el modo del escritorio; se lee al abrir Nova, no cambia en caliente).
+- **Búsqueda global** (Ctrl K o Ctrl F): instancias, mods instalados y ajustes.
+- **Roblox**: el lateral cambia sus filas (Inicio, Explorar, Favoritos, Amigos, Cuidado) en vez de desaparecer. Iniciar sesión sigue siendo opcional.
+- **Descubrir unificado**: una sola pantalla con Mods, Modpacks, Shaders y Texturas, fuentes Modrinth y CurseForge (esta última solo en Mods y con clave de API), filtros, orden, «Solo compatibles», instalación en la instancia elegida, versiones y panel de detalle.
+- **Contenido de la instancia**: tabla de mods/shaders/texturas con versión actual y nueva, «Actualizar N mods» (búsqueda por hash en Modrinth), «Volver a la versión anterior» y Papelera.
+- **Skins, Servidores, Mi servidor, Salud y Roblox** rehechos con la disposición de las maquetas. Servidores usa un ping real (versión, jugadores, latencia) y avisa si la versión no coincide con la de la instancia; Mi servidor muestra En línea y Rendimiento con datos reales; Salud lista las instancias con sus avisos; Roblox suma «Seguir jugando» (juegos abiertos desde Nova) y Populares.
+- **Barra superior** (selector de juego, búsqueda, cuenta y botones de ventana) con alturas y anchos de la maqueta, y portada por defecto recortada sin el menú de la hoja de referencia.
+- **Omitido a propósito (no hay dato real)**: TPS y avisos de rendimiento en Mi servidor, pestaña Datapacks de Descubrir, «Se pisa con» y la tarjeta de dependencias en el detalle, «Partes visibles» y el nombre de la skin en el editor, anillo de progreso de Salud. El avance de lanzamiento es por pasos, no por porcentaje.
+- Sin probar: Windows; los inicios de sesión reales de Microsoft y Roblox; instalaciones y actualizaciones reales de mods (los mods de demostración no están en Modrinth); resultados de CurseForge sin clave; estados de servidores en línea (versión, jugadores, ping, aviso de incompatibilidad) en capturas; el contenido de menús y ventanas emergentes (el arnés no los captura); un lanzamiento real con cancelación; el tema Sistema con un escritorio claro. El tema claro se revisó en las pantallas principales, no en todas.
+
 ## 1.17.2
 - **Fuente**: la interfaz usa Noto Sans (OFL-1.1, en `fonts/`) con respaldo a Adwaita Sans/Cantarell/Segoe UI. En Windows Nova la registra al iniciar, sin instalarla en el sistema; en Fedora se usa la del sistema, así que también ahí cambia la tipografía. Sin probar en Windows.
 - **Servidores**: al crear o cambiar la memoria de un servidor, Nova no deja pedir más del 80 % de la RAM del equipo y dice cuánta tiene.

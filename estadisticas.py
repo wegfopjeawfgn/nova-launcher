@@ -73,9 +73,39 @@ def record_session(instance_id, *, started_at, seconds, launch_seconds=None, ok=
     return True
 
 
-def summary(names=None):
+def _within(sessions, days, now):
+    """Sessions that started in the last ``days`` calendar days (today counts); all of them when ``days`` is None."""
+    if not days:
+        return sessions
+    first = (now or datetime.now().astimezone()).date().toordinal() - days + 1
+    kept = []
+    for item in sessions:
+        try:
+            if datetime.fromisoformat(item["start"]).date().toordinal() >= first:
+                kept.append(item)
+        except (KeyError, ValueError):
+            continue
+    return kept
+
+
+def daily(days=14, now=None):
+    """[(date, seconds played)] for the last ``days`` days, oldest first, zeros included."""
+    now = now or datetime.now().astimezone()
+    today = now.date().toordinal()
+    totals = {today - offset: 0 for offset in range(days)}
+    for item in _load():
+        try:
+            day = datetime.fromisoformat(item["start"]).date().toordinal()
+        except (KeyError, ValueError):
+            continue
+        if day in totals:
+            totals[day] += item["seconds"]
+    return [(datetime.fromordinal(day).date(), seconds) for day, seconds in sorted(totals.items())]
+
+
+def summary(names=None, days=None, now=None):
     names = names or {}
-    sessions = _load()
+    sessions = _within(_load(), days, now)
     launches = [item["launch"] for item in sessions if item["launch"] is not None]
     totals = {}
     for item in sessions:

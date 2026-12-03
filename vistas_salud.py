@@ -10,7 +10,7 @@ import errores
 import i18n
 import modanalisis
 import reparacion
-from widgets import label, button
+from widgets import label, button, thumb
 
 SEVERITY_LABEL = {"confirmado": "Confirmado", "posible": "Posible", "aviso": "Aviso",
                   "error": "Error", "warning": "Atención", "info": "Info"}
@@ -46,23 +46,53 @@ class SaludMixin:
             self.status.set_text("Elegí una instancia para analizarla.")
             return
         instance = dict(self.instances[folder])
-        page = Gtk.Window(title="Salud de la instancia")
-        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, css_classes=["menu"])
-        content.append(label(instance["name"], "subheading"))
-        hint = label("Nova lee los metadatos de cada mod y revisa la instalación. Solo avisa de problemas que puede "
-                     "comprobar; no cambia nada sin que lo confirmes.", "muted")
-        hint.set_wrap(True)
-        content.append(hint)
-        top = Gtk.Box(spacing=10)
-        summary = label("Analizando…", "muted")
+        page = Gtk.Window(title="Salud")
+        page.bare = True
+        page.nav_title = "Salud"
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, css_classes=["menu"])
+        content.append(label("Salud", "heading"))
+        content.append(label("Nova revisa mods, Java y memoria antes de que el juego falle. No borra nada: "
+                             "desactiva y te dice cómo volver atrás.", "page-sub"))
+        columns = Gtk.Box(spacing=16, vexpand=True)
+        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, css_classes=["card-box"],
+                       valign=Gtk.Align.START)
+        side.set_size_request(280, -1)
+        title = label("Instancias", "section-title")
+        title.set_margin_start(12)
+        title.set_margin_top(10)
+        side.append(title)
+        for other, data in self.instances.items():
+            if data.get("client") == "pomme":
+                continue
+            row = Gtk.Button(css_classes=["list-row"] + (["active"] if other == folder else []))
+            line = Gtk.Box(spacing=10)
+            line.append(thumb(data, 32))
+            line.append(label(data["name"]))
+            line.get_last_child().set_hexpand(True)
+            count = self.health.get(other, 0)
+            if count:
+                line.append(Gtk.Label(label=str(count), css_classes=["state", "state-error"]))
+            row.set_child(line)
+            row.connect("clicked", lambda _, other=other: self.show_health(other))
+            row.set_margin_start(6)
+            row.set_margin_end(6)
+            side.append(row)
+        columns.append(side)
+        main = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, hexpand=True)
+        top = Gtk.Box(spacing=10, css_classes=["card-box"])
+        summary = label("Analizando…", "job-title")
         summary.set_hexpand(True)
         top.append(summary)
         top.append(button("Volver a analizar", lambda: analyze()))
-        content.append(top)
+        main.append(top)
         scroller = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
         results = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         scroller.set_child(results)
-        content.append(scroller)
+        main.append(scroller)
+        note = label("Desactivar renombra el archivo a .jar.disabled: no se borra nada y podés reactivarlo.", "muted")
+        main.append(note)
+        columns.append(main)
+        content.append(columns)
         page.set_child(content)
         token = [0]
 

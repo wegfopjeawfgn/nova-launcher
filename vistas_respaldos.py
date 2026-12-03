@@ -6,89 +6,236 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
-from gi.repository import GLib, Gtk, Pango
+from gi.repository import GLib, Gio, Gtk, Pango
+
+import hashlib
 
 import errores
 import motor
 import respaldos
 from progreso import size_text
-from widgets import label, button
+from iconos import Ico
+from vistas_biblioteca import respaldos_ago
+from widgets import thumb, label, button
 
 
 class RespaldosMixin:
     def show_backups(self):
         dialog = Gtk.Window(title="Respaldos", transient_for=self.window, modal=True,
                             default_width=540, default_height=350)
-        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, css_classes=["menu"])
-        content.append(label("Respaldos de instancias", "subheading"))
-        hint = label("Restaurar crea una instancia separada con los mundos, mods y ajustes del respaldo.", "muted")
-        hint.set_wrap(True)
-        content.append(hint)
-        scroller = Gtk.ScrolledWindow(vexpand=True)
-        rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
-        scroller.set_child(rows)
-        content.append(scroller)
+        dialog.bare = True
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        head = Gtk.Box(spacing=10, valign=Gtk.Align.END)
+        titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
+        titles.append(label("Respaldos", "heading"))
+        titles.append(label("Copias completas de cada instancia, con suma SHA-256. Restaurar crea una instancia "
+                            "aparte: nunca pisa la original.", "page-sub"))
+        head.append(titles)
+        head.append(button("Exportar instancia", lambda: self.selected and self.export_instance(self.selected)))
+        make = button("", lambda: self.selected and self.copy_instance(self.selected, "backup"), "primary")
+        name = self.instances[self.selected]["name"] if self.selected in self.instances else ""
+        make.set_child(self.icon_label("shield", f"Respaldar {name}".strip()))
+        make.set_sensitive(self.selected in self.instances)
+        head.append(make)
+        page.append(head)
         backups = respaldos.list_backups()
-        for item in backups:
-            rows.append(self.backup_card(dialog, item))
-        if not backups:
-            rows.append(label("Todavía no tenés respaldos. Creá uno desde el panel de una instancia.", "muted"))
-            rows.get_first_child().set_wrap(True)
-        dialog.set_child(content)
-        self.show_page(dialog)
+        self.backup_items = backups
+        tiles = Gtk.Box(spacing=12, homogeneous=True)
+        names = {item["source"] for item in backups}
+        total = sum(item["size"] for item in backups)
+        days = self.preferences.get("auto_backup_days", 0)
+        tiles.append(self.number_tile("Respaldos guardados", str(len(backups)),
+                                      f"en {len(names)} instancia" + ("" if len(names) == 1 else "s")))
+        tiles.append(self.number_tile("Espacio usado", size_text(total) if total else "0 B", "en .../nova/respaldos"))
+        tiles.append(self.number_tile("Copia automática", f"Cada {days} días" if days else "Desactivada",
+                                      "Al abrir Nova · no borra copias viejas" if days else "Se activa en Ajustes"))
+        page.append(tiles)
+        body = Gtk.Box(spacing=20, vexpand=True)
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["card-box"], hexpand=True, valign=Gtk.Align.START)
+        bar = Gtk.Box(spacing=10, css_classes=["card-head"])
+        bar.append(label("Por instancia", "section-title"))
+        bar.append(Gtk.Box(hexpand=True))
+        query = Gtk.SearchEntry(placeholder_text="Filtrar", width_chars=16)
+        bar.append(query)
+        check_all = self.icon_label_button("check", "Verificar todos", lambda: verify_all())
+        bar.append(check_all)
+        card.append(bar)
+        rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        card.append(rows)
+        body.append(card)
+        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, css_classes=["side-column"],
+                       valign=Gtk.Align.START)
+        body.append(side)
+        page.append(body)
+        chips = {}
+        selected = [backups[0] if backups else None]
 
-    def backup_card(self, dialog, item):
-        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, css_classes=["job"])
-        line = Gtk.Box(spacing=10)
-        info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, spacing=2)
-        info.append(label(item["name"], "job-title"))
-        when = item["created"][:16].replace("T", " ")
-        details = [when, size_text(item["size"]) if item["size"] else "tamaño desconocido",
-                   f"{item['worlds']} mundo(s)", f"{item['mods']} mod(s)"]
-        if item["auto"]:
-            details.append("automático")
-        info.append(label(" · ".join(details), "muted"))
-        line.append(info)
-        state = Gtk.Label(label="Sin verificar", valign=Gtk.Align.CENTER, css_classes=["state"])
-        line.append(state)
-        check = button("Verificar", lambda: verify())
-        line.append(check)
-        line.append(button("Restaurar", lambda: self.restore_backup(dialog, item["folder"]), "quiet-button"))
-        card.append(line)
-        detail = label("", "muted")
-        detail.set_wrap(True)
-        detail.set_visible(False)
-        card.append(detail)
+        def paint(key, widget):
+            state = self.backup_state.get(key)
+            text, css = {"ok": ("Íntegro", "state-ok"), "dañado": ("Dañado", "state-err")}.get(
+                state, ("Sin verificar", "state-plain"))
+            for name_ in ("state-ok", "state-err", "state-plain", "state-run"):
+                widget.remove_css_class(name_)
+            widget.add_css_class(css)
+            widget.set_text(text)
 
-        def verify():
-            check.set_sensitive(False)
-            state.set_text("Verificando…")
+        def render_side():
+            while child := side.get_first_child():
+                side.remove(child)
+            item = selected[0]
+            if not item:
+                side.append(label("Todavía no tenés respaldos. Creá uno con «Respaldar».", "muted"))
+                return
+            when = respaldos_ago(item["created"])
+            panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, css_classes=["card-box", "data-card"])
+            panel.append(label(f"Restaurar «{when}»" if when else "Restaurar", "section-title"))
+            text = label(f"Se crea {item['name']} (restaurada) con los mundos, mods y ajustes de ese momento. "
+                         "La instancia actual queda igual.", "muted")
+            text.set_wrap(True)
+            panel.append(text)
+            for key, value in (("Mundos", str(item["worlds"])), ("Mods", str(item["mods"]))):
+                line = Gtk.Box(spacing=12, css_classes=["kv-row"])
+                key_label = label(key, "kv-key")
+                key_label.set_size_request(84, -1)
+                line.append(key_label)
+                line.append(label(value, "kv-value"))
+                panel.append(line)
+            panel.append(button("Restaurar como instancia nueva", lambda: self.restore_backup(dialog, item["folder"])))
+            side.append(panel)
+            if self.backup_state.get(item["folder"].name) == "dañado":
+                warn = Gtk.Box(spacing=12, css_classes=["note", "note-err"])
+                warn.append(Ico("alert", 18))
+                message = label("Este respaldo está dañado. Su suma SHA-256 ya no coincide con la que se guardó. "
+                                "No lo uses para restaurar; hacé uno nuevo.", "muted")
+                message.set_wrap(True)
+                message.set_max_width_chars(34)
+                warn.append(message)
+                side.append(warn)
+            loose = respaldos.worlds(self.selected, backups=True) if self.selected in self.instances else []
+            if loose:
+                box = Gtk.Box(spacing=12, css_classes=["note"])
+                box.append(label("Mundos sueltos", "note-title"))
+                box.append(Gtk.Box(hexpand=True))
+                box.append(button("Ver " + str(len(loose)), lambda: self.show_worlds(self.selected)))
+                side.append(box)
+
+        def render():
+            while child := rows.get_first_child():
+                rows.remove(child)
+            chips.clear()
+            needle = query.get_text().strip().casefold()
+            groups = {}
+            for item in backups:
+                if needle in item["name"].casefold():
+                    groups.setdefault(item["source"], []).append(item)
+            for source, items in groups.items():
+                folder = motor.ROOT / "instances" / source
+                head_row = Gtk.Box(spacing=10, css_classes=["group-row"])
+                if folder in self.instances:
+                    head_row.append(thumb(self.instances[folder], 24))
+                head_row.append(label(items[0]["name"], "row-title"))
+                gsize = sum(i["size"] for i in items)
+                head_row.append(label(f"{len(items)} respaldo" + ("" if len(items) == 1 else "s")
+                                      + (f" · {size_text(gsize)}" if gsize else ""), "card-meta-row"))
+                rows.append(head_row)
+                for item in items:
+                    rows.append(self.backup_row(item, selected, chips, paint, render_side, render))
+            if not groups:
+                rows.append(label("Todavía no tenés respaldos. Creá uno desde el panel de una instancia.", "empty-row"))
+
+        def verify_all():
+            check_all.set_sensitive(False)
 
             def worker():
-                outcome = respaldos.verify_backup(item["folder"])
-                GLib.idle_add(done, *outcome)
+                for item in backups:
+                    outcome = respaldos.verify_backup(item["folder"])
+                    GLib.idle_add(done, item, outcome[0])
+                GLib.idle_add(check_all.set_sensitive, True)
 
-            def done(result, problems):
-                check.set_sensitive(True)
-                for name in ("state-ok", "state-error", "state-warning"):
-                    state.remove_css_class(name)
-                if result == "ok":
-                    state.set_text("Íntegro")
-                    state.add_css_class("state-ok")
-                elif result == "dañado":
-                    state.set_text("Dañado")
-                    state.add_css_class("state-error")
-                    detail.set_text("; ".join(problems[:4]) + (" …" if len(problems) > 4 else ""))
-                    detail.set_visible(True)
-                else:
-                    state.set_text("Sin suma de control")
-                    state.add_css_class("state-warning")
-                    detail.set_text("Es un respaldo anterior a la versión 1.4.0: no se puede comprobar su integridad.")
-                    detail.set_visible(True)
+            def done(item, result):
+                self.backup_state[item["folder"].name] = result if result in ("ok", "dañado") else "sin_manifiesto"
+                if item["folder"].name in chips:
+                    paint(item["folder"].name, chips[item["folder"].name])
+                render_side()
+                self.refresh()
 
             threading.Thread(target=worker, daemon=True).start()
 
-        return card
+        query.connect("search-changed", lambda _: render())
+        render()
+        render_side()
+        scroller = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
+        scroller.set_child(page)
+        dialog.set_child(scroller)
+        self.show_page(dialog)
+
+    def backup_row(self, item, selected, chips, paint, render_side, render):
+        key = item["folder"].name
+        row = Gtk.Box(spacing=14, css_classes=["list-row", "backup-row"])
+        if selected[0] is item:
+            row.add_css_class("sel")
+        when = respaldos_ago(item["created"]) or item["created"][:16].replace("T", " ")
+        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
+        texts.append(label(when + (" · automático" if item["auto"] else ""), "row-title"))
+        manifest = item["folder"] / respaldos.MANIFEST
+        try:
+            digest = hashlib.sha256(manifest.read_bytes()).hexdigest()
+            texts.append(label(f"sha256 {digest[:4]}…{digest[-4:]}", "mono-meta"))
+        except OSError:
+            texts.append(label("sin suma de control", "mono-meta"))
+        row.append(texts)
+        row.append(label(size_text(item["size"]) if item["size"] else "—", "row-title"))
+        state = Gtk.Label(css_classes=["state"], valign=Gtk.Align.CENTER)
+        chips[key] = state
+        paint(key, state)
+        row.append(state)
+        broken = self.backup_state.get(key) == "dañado"
+        act = button("Borrar" if broken else "Restaurar",
+                     (lambda: self.trash_backup(item, render)) if broken else
+                     (lambda: self.restore_backup(None, item["folder"])), "danger" if broken else None)
+        row.append(act)
+        click = Gtk.GestureClick()
+
+        def pick(*_):
+            selected[0] = item
+            render()
+            render_side()
+
+        click.connect("released", pick)
+        row.add_controller(click)
+        return row
+
+    def trash_backup(self, item, render):
+        def run():
+            try:
+                Gio.File.new_for_path(str(item["folder"])).trash(None)
+            except (GLib.Error, OSError) as error:
+                self.status.set_text(f"No se pudo mover el respaldo a la Papelera: {error}")
+                return
+            self.status.set_text("Respaldo movido a la Papelera.")
+            self.show_backups()
+        self.confirm("Borrar respaldo", "El respaldo se moverá a la Papelera. Podés recuperarlo desde ahí.",
+                     "Mover a la Papelera", run, danger=True)
+
+    @staticmethod
+    def icon_label(icon, text):
+        row = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
+        row.append(Ico(icon, 16))
+        row.append(label(text))
+        return row
+
+    def icon_label_button(self, icon, text, action):
+        control = button("", action)
+        control.set_child(self.icon_label(icon, text))
+        return control
+
+    @staticmethod
+    def number_tile(title, value, detail):
+        tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, css_classes=["shelf-tile", "shelf-stat"])
+        tile.append(label(title, "shelf-title"))
+        tile.append(label(value, "shelf-count"))
+        tile.append(label(detail, "card-meta-row"))
+        return tile
 
     def auto_backup(self):
         """Once per start: back up instances that have none newer than the chosen number of days."""
@@ -116,7 +263,8 @@ class RespaldosMixin:
         return False
 
     def restore_backup(self, dialog, folder):
-        dialog.destroy()
+        if dialog is not None:
+            dialog.destroy()
         self.copy_instance(folder, "restore")
 
     def export_instance(self, folder):

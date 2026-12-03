@@ -1,5 +1,5 @@
 Name:           nova-launcher
-Version:        1.17.2
+Version:        1.18.0
 Release:        1
 Summary:        Third-party launcher for Minecraft Java Edition
 License:        GPL-3.0-or-later AND BSD-2-Clause
@@ -44,6 +44,9 @@ install -Dpm644 nova-logo.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/app
 %{_datadir}/icons/hicolor/scalable/apps/io.nova.launcher.svg
 
 %changelog
+* Thu Dec 03 2026 Nova Launcher <nova@localhost> - 1.18.0-1
+- Interface redesign: nine-row sidebar, activity dock, instance page with tabs, instant-save settings, Screenshots tab, per-instance account.
+
 * Tue Nov 24 2026 Nova Launcher <nova@localhost> - 1.17.2-1
 - Bundled Noto Sans font, server RAM check and error hints, Windows Start menu shortcuts, close Nova while playing on Windows.
 

@@ -49,7 +49,9 @@ class JuegosMixin:
     def _chrome(self, game):
         """The sidebar and Minecraft account belong to Minecraft; the top search follows the game on screen
         (game is "minecraft", "roblox" or None for the chooser)."""
-        self.sidebar.set_visible(game == "minecraft")
+        self.sidebar.set_visible(game is not None)
+        self.nav_box.set_visible(game == "minecraft")
+        self.roblox_nav.set_visible(game == "roblox")
         for key, tab in self.game_switch.items():
             (tab.add_css_class if key == game else tab.remove_css_class)("seg-active")
         self.move_pill(game)
@@ -134,6 +136,7 @@ class JuegosMixin:
             motor.save(motor.ROOT / "settings.json", self.preferences)
         if game == "roblox":
             self._chrome("roblox")
+            self.mark_nav("Inicio")
             self.page_stack.set_visible_child_name("roblox")
             self.roblox_render_account()
             self._roblox_load_first()
@@ -228,6 +231,9 @@ class JuegosMixin:
         content.append(label(note, "muted" if state == "ready" else "status-error"))
         content.append(self._account_bar())
         content.append(self._friends_strip())
+        self.roblox_recent_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        content.append(self.roblox_recent_box)
+        content.append(label("Populares", "section-title"))
         tabs = Gtk.Box(spacing=6)
         self.roblox_tabs = {}
         for key, name in roblox.CATEGORIES + MY_TABS:
@@ -245,6 +251,14 @@ class JuegosMixin:
         content.append(self.roblox_grid)
         return page
 
+    def roblox_section(self, tab):
+        """Filas del lateral de Roblox: una pestaña de juegos, o (None) el inicio con la fila de amigos arriba."""
+        self.leave_page()
+        if tab:
+            self.roblox_open_tab(tab)
+        self.roblox_scroll.get_vadjustment().set_value(0)
+        self.mark_nav({"top-trending": "Inicio", "favs": "Favoritos"}.get(tab, "Amigos"))
+
     def roblox_open_tab(self, key):
         self.roblox_tab = key
         if self.preferences.get("roblox_tab") != key:
@@ -253,6 +267,7 @@ class JuegosMixin:
         for name, tab in self.roblox_tabs.items():
             tab.set_css_classes(["game-tab", "active"] if name == key else ["game-tab"])
         self.roblox_serial += 1
+        self.roblox_render_recent()
         if key in ("favs", "recent"):
             games = self.preferences.get("roblox_favs" if key == "favs" else "roblox_recent", [])
             empty = ("Todavía no marcaste favoritos: tocá la estrella de un juego." if key == "favs"
@@ -265,6 +280,26 @@ class JuegosMixin:
             self.roblox_fetch_icons(self.roblox_serial, games, "")
         else:
             self.roblox_load("", key)
+
+    def roblox_render_recent(self):
+        """«Seguir jugando»: los últimos juegos abiertos desde Nova (dato real), solo en el inicio."""
+        box = self.roblox_recent_box
+        while (child := box.get_first_child()):
+            box.remove(child)
+        games = self.preferences.get("roblox_recent", [])[:4]
+        box.set_visible(bool(games) and self.roblox_tab in dict(roblox.CATEGORIES))
+        if not games:
+            return
+        box.append(label("Seguir jugando", "section-title"))
+        row = Gtk.Box(spacing=12, homogeneous=True)
+        for game in games:
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, css_classes=["game-card"])
+            name = label(game["name"], "card-label")
+            name.set_ellipsize(3)
+            card.append(name)
+            card.append(button("Jugar", lambda g=game: self.roblox_play(g), "game-play"))
+            row.append(card)
+        box.append(row)
 
     def roblox_submit(self, text):
         place = roblox.parse_place(text)

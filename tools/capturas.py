@@ -67,12 +67,46 @@ def build_demo():
             write_zip(folder / "game" / "shaderpacks" / "BSL v8.2.zip", {"shaders/final.fsh": "x"})
             write_zip(folder / "game" / "resourcepacks" / "Faithful 64x.zip", {"pack.mcmeta": "{}", "assets/a": "x"})
             write_zip(folder / "game" / "resourcepacks" / "Bare Bones.zip", {"pack.mcmeta": "{}", "assets/a": "x"})
-        library["recent"][folder.name] = now - number * 86_400
+        library["recent"][folder.name] = now - number * 86_400 - 3_600
+        if number == 0:  # mundos, un respaldo de mundo y capturas de ejemplo para la página de la instancia
+            for world, backed in (("Isla del cerezo", True), ("Valle de prueba", False), ("Ciudad nueva", True)):
+                (folder / "game" / "saves" / world).mkdir(parents=True)
+                (folder / "game" / "saves" / world / "level.dat").write_bytes(b"x")
+                if backed:
+                    (folder / "world-backups" / world).mkdir(parents=True)
+                    (folder / "world-backups" / world / "level.dat").write_bytes(b"x")
+            try:
+                from PIL import Image
+                (folder / "game" / "screenshots").mkdir(parents=True)
+                for shot in range(6):
+                    Image.new("RGB", (320, 180), (40 + shot * 25, 90, 160 - shot * 15)).save(
+                        folder / "game" / "screenshots" / f"2026-11-0{shot + 1}_20.15.0{shot}.png")
+            except ImportError:
+                pass
         library["playtime"][folder.name] = seconds
+    from datetime import datetime, timedelta
+    for index, (source, days, auto, broken) in enumerate((("demo0", 3, False, False), ("demo0", 10, True, False),
+                                                        ("demo1", 1, False, True), ("demo1", 9, True, False))):
+        backup = root / "backups" / f"bk{index}"
+        backup.mkdir(parents=True)
+        (backup / "instance.json").write_text(json.dumps({"name": FAKE_INSTANCES[int(source[-1])][0]}), encoding="utf-8")
+        (backup / "backup.json").write_text(json.dumps({
+            "created": (datetime.now().astimezone() - timedelta(days=days)).isoformat(timespec="minutes"),
+            "auto": auto, "source": source, "size": 400_000_000 + index * 40_000_000, "worlds": 3, "mods": 6}), encoding="utf-8")
+        (backup / "data.txt").write_text("x", encoding="utf-8")
+        import hashlib
+        good = hashlib.sha256(b"x").hexdigest()
+        (backup / "backup-manifest.json").write_text(json.dumps({"data.txt": [1, "0" * 64 if broken else good]}), encoding="utf-8")
+    sessions = []
+    for index in range(14):
+        sessions.append({"instance": "demo0" if index % 3 else "demo1", "seconds": 1800 + index * 400,
+                         "start": (datetime.now().astimezone() - timedelta(days=index, hours=2)).isoformat(timespec="seconds"),
+                         "launch": 17.0 + index % 4, "ok": index != 5})
+    (root / "insights.json").write_text(json.dumps(sessions), encoding="utf-8")
     library["selected"] = "demo0"
     library["favorites"] = ["demo0"]
     (root / "library.json").write_text(json.dumps(library), encoding="utf-8")
-    (root / "accounts.json").write_text(json.dumps({"active": "Alex", "profiles": ["Alex"]}), encoding="utf-8")
+    (root / "accounts.json").write_text(json.dumps({"active": "Alex", "profiles": ["Alex", "Sofi"]}), encoding="utf-8")
     theme = os.environ.get("NOVA_CAPTURA_TEMA", "dark")
     (root / "settings.json").write_text(json.dumps({"theme": theme, "memory": 4, "language": os.environ.get("NOVA_CAPTURA_IDIOMA", "es")}), encoding="utf-8")
 
@@ -152,6 +186,9 @@ def main():
             try:
                 snapshot(dialog or target, out / f"{name}.png")
             except TypeError:  # the window had not been drawn yet: wait a moment and try again, up to three times
+                if os.environ.get("NOVA_CAPTURA_DEBUG"):
+                    import traceback
+                    traceback.print_exc()
                 state["tries"] = state.get("tries", 0) + 1
                 if state["tries"] < 4:
                     GLib.timeout_add(1500, shoot)
@@ -297,6 +334,7 @@ def scene_list(app, state):
 
     def page(name):
         def run():
+            app.choose_game("minecraft", save=False)
             app.leave_page()
             getattr(app, name)()
         return run
@@ -404,6 +442,20 @@ def scene_list(app, state):
             return False
         GLib.timeout_add(1200, bottom)
 
+    def search_scene():
+        app.choose_game("minecraft", save=False)
+        app.library_query.grab_focus()
+        app.library_query.set_text("a")
+
+    def servers_scene():
+        app.choose_game("minecraft", save=False)
+        app.leave_page()
+        local_demo()
+        (app.selected / "nova-servers.json").write_text(json.dumps({
+            "survival.example.net": "Survival del barrio", "creativo.example.org": "Creativo de la escuela",
+            "localhost:25570": "Prueba local"}), encoding="utf-8")
+        app.open_servers()
+
     def update_card_scene():
         app.choose_game("minecraft", save=False)
         app.release_note.set_text("Listo para instalar · v1.14.0")
@@ -492,7 +544,6 @@ def scene_list(app, state):
         instance = dict(app.instances[folder])
         app.launch_screen_show(folder, instance, app.profile or "Alex")
         app.launch_screen_update("Descargando recursos de Minecraft…")
-        app.launch_view.set_opacity(1.0)
         import os
         if os.environ.get("NOVA_LAUNCH_TEST"):
             out = []
@@ -503,17 +554,17 @@ def scene_list(app, state):
                     out.append(("iniciando", app.launch_step))
                 elif n == 1:
                     app.launch_screen_started(False)
-                    out.append(("abierto", app.launch_step, app.launch_view.get_visible()))
+                    out.append(("abierto", app.launch_step, app.launch_active))
                 elif n == 2:
-                    out.append(("tras-1.4s", app.launch_view.get_visible()))
+                    out.append(("tras-1.4s", app.launch_active))
                     app.launch_screen_show(folder, instance, "Alex")
                     app.launch_screen_update("Descargando recursos de Minecraft…")
                     app.launch_screen_finished(True, "Minecraft terminó con código 1.")
-                    out.append(("fallo", app.launch_failed, app.launch_log.get_visible(), app.launch_view.get_visible()))
+                    out.append(("fallo", app.launch_failed, app.launch_panel.get('log') is not None and app.launch_panel['log'].get_visible(), app.launch_active))
                     app.launch_screen_hide()
                     app.preferences = {**app.preferences, "launch_screen": False}
                     app.launch_screen_show(folder, instance, "Alex")
-                    out.append(("desactivada", app.launch_view.get_visible()))
+                    out.append(("desactivada", app.launch_active))
                     print("LAUNCHTEST", out)
                     return False
                 GLib.timeout_add(1700 if n == 1 else 100, step, n + 1)
@@ -527,7 +578,14 @@ def scene_list(app, state):
         app.choose_game("roblox", save=False)
         app.roblox_open_tab("favs")
 
+    def roblox_home():
+        signed()
+        app.preferences = {**app.preferences, "roblox_recent": app.roblox_data.get("top-trending", [])[:4]}
+        app.choose_game("roblox", save=False)
+        app.roblox_render_recent()
+
     def local_list():
+        app.choose_game("minecraft", save=False)
         local_demo()
         app.leave_page()
         app.show_local_servers()
@@ -536,6 +594,7 @@ def scene_list(app, state):
         def run():
             if tall:
                 app.window.set_default_size(1280, 1100)
+            app.choose_game("minecraft", save=False)
             local_demo()
             app.leave_page()
             app.show_local_servers()
@@ -571,14 +630,29 @@ def scene_list(app, state):
     def tall():
         app.window.set_default_size(1280, 1180)
 
+    def instance_tab(tab):
+        def run():
+            app.choose_game("minecraft", save=False)
+            app.leave_page()
+            app.open_instance(app.selected, tab)
+        return run
+
     return [
+        ("instancia", instance_tab("resumen"), 1500),
+        ("instancia-contenido", instance_tab("contenido"), 1500),
+        ("instancia-mundos", instance_tab("mundos"), 1500),
+        ("instancia-servidores", instance_tab("servidores"), 1500),
+        ("instancia-capturas", instance_tab("capturas"), 1500),
+        ("instancia-salud", instance_tab("salud"), 2500),
+        ("instancia-ajustes", instance_tab("ajustes"), 1500),
         ("juegos", app.show_games, 3500),
-        ("roblox", lambda: (signed(), app.choose_game("roblox", save=False)), 4000),
+        ("roblox", roblox_home, 4000),
         ("roblox-favoritos", roblox_favs, 4000),
         ("roblox-amigos", roblox_friends_scene, 4000),
         ("roblox-sesion", roblox_login_scene, 4000),
         ("lanzando", launching_scene, 2500),
         ("skins", skins_scene, 2500),
+        ("busqueda", search_scene, 1500),
         ("ajustes-nova", settings_scene, 2500),
         ("ajustes-idioma", lambda: settings_scene(True), 2500),
         ("actualizacion", update_card_scene, 1200),
@@ -596,14 +670,18 @@ def scene_list(app, state):
         ("fallo-mod", failure("net.fabricmc.loader: Mixin apply failed", "---- Minecraft Crash Report ----\nDescription: Mod initialization failed\n\nSuspected Mods: \n\tSodium (sodium)\n"), 900),
         ("plantillas", page("show_templates"), 900),
         ("estadisticas", page("show_statistics"), 900),
+        ("cuentas", page("show_accounts"), 900),
+        ("descargas", page("show_downloads"), 900),
         ("respaldos", page("show_backups"), 900),
         ("almacenamiento", page("show_storage"), 900),
         ("editar", edit, 900),
         ("nueva-instancia", new, 700),
         ("menu", menu, 900),
         ("revisar", review, 900),
+        ("descubrir", lambda: (app.choose_game("minecraft", save=False), app.leave_page(), app.show_discover()), 6000),
         ("modrinth", modrinth, 5000),
         ("modpacks", modpacks, 5000),
+        ("servidores", servers_scene, 5000),
         ("servidor-lista", local_list, 900),
         ("servidor-consola", local_detail(0), 900),
         ("servidor-ajustes", local_detail(7), 2500),

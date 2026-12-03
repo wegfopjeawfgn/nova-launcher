@@ -32,7 +32,7 @@ def cover_texture(path, width, height):
 
 
 # Boxes of the three bundled covers inside referencia.png (x, y, width, height).
-DEFAULT_COVERS = ((303, 311, 376, 216), (713, 311, 370, 216), (1116, 311, 377, 216))  # inset: skip the sheet's frame
+DEFAULT_COVERS = ((303, 311, 376, 216), (713, 311, 370, 216), (1116, 352, 377, 175))  # inset: skip the sheet's frame; la tercera arranca más abajo para no incluir el menú «Agregar cuenta» dibujado en la hoja
 
 
 @lru_cache(maxsize=1)
@@ -171,6 +171,18 @@ def instance_art(instance, width=-1, height=145):
             except GLib.Error:
                 pass
     return picture
+
+
+def thumb(instance, size=24):
+    """Miniatura cuadrada de la portada de una instancia (un Gtk.Picture crece a su tamaño natural; esto no)."""
+    picture = instance_art(instance, size, size)
+    image = Gtk.Image.new_from_paintable(picture.get_paintable())
+    image.set_pixel_size(size)
+    box = Gtk.Box(css_classes=["thumb-sm"], valign=Gtk.Align.CENTER)
+    box.set_overflow(Gtk.Overflow.HIDDEN)
+    box.set_size_request(size, size)
+    box.append(image)
+    return box
 
 
 def label(value, style=None):

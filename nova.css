@@ -18,6 +18,10 @@
 @define-color nova_danger #ffa99a;
 @define-color nova_dim #8189a0;
 @define-color nova_warm #f1d49b;
+/* Rediseño 1.18: dos tokens nuevos. ok = verificado/encendido (antes un literal de .state-ok); bar = datos neutros (el cian no decora). */
+@define-color nova_ok #9fdcb4;
+@define-color nova_bar #3a4356;
+@define-color nova_console #080a0e;
 
 /* Base */
 /* Noto Sans viene en fonts/ para Windows (Nova la registra al iniciar); en Linux suele estar en el sistema. */
@@ -25,17 +29,17 @@ window, tooltip { font-family: "Noto Sans", "Adwaita Sans", Cantarell, "Segoe UI
 window { background: @nova_canvas; color: @nova_text; }
 /* The window is a night frame (title bar, sidebar, status bar); pages live in one rounded panel inside it. */
 window.nova-main { background: @nova_sidebar; }
-.content-panel { background: @nova_canvas; border: 1px solid @nova_border; border-radius: 18px; margin: 0 10px 0 0; }
+.content-panel { background: @nova_canvas; border: 1px solid @nova_border; border-radius: 16px; margin: 0 10px 0 0; }
 window.dialog, window.background:not(.nova-main), popover contents {
   background-color: @nova_surface;
   background-image: none;
   color: @nova_text;
 }
-window > decoration { border-radius: 14px; }
+window > decoration { border-radius: 16px; }
 .muted, .card-meta { color: @nova_muted; }
 .menu { padding: 22px; }
 .dialog-action-area { padding: 0 22px 18px; }
-tooltip { background: @nova_raised; border: 1px solid @nova_border_strong; border-radius: 8px; }
+tooltip { background: @nova_raised; border: 1px solid @nova_border_strong; border-radius: 6px; }
 label { font-feature-settings: "tnum"; }
 
 /* Title bar */
@@ -57,7 +61,7 @@ headerbar windowcontrols button, .nova-titlebar windowcontrols button {
   padding: 0;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 headerbar windowcontrols button > image { color: @nova_muted; opacity: 1; -gtk-icon-style: symbolic; }
 headerbar windowcontrols button:hover { background: @nova_hover; }
@@ -86,7 +90,7 @@ headerbar windowcontrols button:active { background: @nova_border_strong; }
 button.nav-button {
   background: transparent;
   border-color: transparent;
-  border-radius: 11px;
+  border-radius: 10px;
   padding: 4px 12px;
   min-height: 24px;
   color: @nova_muted;
@@ -97,9 +101,9 @@ button.nav-active:hover { background: @nova_accent_dim; color: @nova_accent_hove
 
 /* Typography */
 .main { padding: 30px 38px 22px; }
-.heading { font-size: 32px; font-weight: 750; letter-spacing: -0.9px; }
-.subheading { font-size: 21px; font-weight: 700; letter-spacing: -0.3px; }
-.settings-heading { font-size: 17px; font-weight: 700; margin-top: 12px; }
+.heading { font-size: 28px; font-weight: 750; letter-spacing: -0.6px; }
+.subheading { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; }
+.settings-heading { font-size: 18px; font-weight: 700; margin-top: 12px; }
 .form-label, .catalog-title, .feature-title { font-weight: 650; }
 .form-error { color: @nova_danger; }
 .status-line { border-top: 1px solid @nova_border; color: @nova_muted; padding: 10px 0 0; font-size: 12px; }
@@ -113,8 +117,9 @@ button {
   background-color: @nova_control;
   color: @nova_text;
   border: 1px solid @nova_border_strong;
-  border-radius: 12px;
-  padding: 8px 15px;
+  border-radius: 10px;
+  padding: 7px 15px;
+  min-height: 20px;
 }
 button:hover { background-color: @nova_hover; }
 button:active { background-color: @nova_border_strong; }
@@ -141,7 +146,9 @@ entry, spinbutton, searchentry, dropdown > button, combobox button {
   border: 1px solid @nova_border_strong;
   border-radius: 10px;
   color: @nova_text;
-  min-height: 34px;
+  min-height: 20px;
+  padding-top: 7px;
+  padding-bottom: 7px;
 }
 entry:focus-within, searchentry:focus-within, spinbutton:focus-within { border-color: @nova_accent; }
 .preferences entry, .preferences spinbutton { background-color: @nova_control; }
@@ -150,7 +157,7 @@ spinbutton > entry { border-width: 0; min-width: 26px; }
 spinbutton > text:focus, spinbutton > entry:focus { outline-color: @nova_accent; border-color: @nova_accent; }
 entry selection, textview text selection, spinbutton text selection { background-color: @nova_accent; color: #06161b; }
 combobox arrow, dropdown arrow { background: none; background-color: transparent; border: none; color: @nova_muted; }
-checkbutton check { background: @nova_control; border: 1px solid @nova_border_strong; border-radius: 5px; }
+checkbutton check { background: @nova_control; border: 1px solid @nova_border_strong; border-radius: 6px; }
 checkbutton check:checked { background: @nova_accent; border-color: @nova_accent; color: #06161b; }
 scale trough, progressbar trough { background: @nova_control; border-radius: 6px; }
 scale highlight, progressbar progress { background: @nova_accent; border-radius: 6px; }
@@ -167,14 +174,14 @@ notebook > header tab:checked { color: @nova_text; background: @nova_hover; }
 .action-menu button.danger:hover { background: #3a1d23; }
 
 /* Library: cards, compact rows and the selected instance */
-button.card { padding: 0; border: 1px solid @nova_border; border-radius: 18px; background: @nova_surface; }
+button.card { padding: 0; border: 1px solid @nova_border; border-radius: 16px; background: @nova_surface; }
 button.card:hover { border-color: @nova_border_strong; background: @nova_raised; }
 button.card.selected { border-color: @nova_accent; box-shadow: 0 0 0 1px @nova_accent; }
-.card-label { padding: 12px 14px 2px; font-size: 16px; font-weight: 650; }
-.card-meta { padding: 0 14px 13px; font-size: 12.5px; }
-.instance-cover { border-radius: 8px; }
-button.card .instance-cover { border-radius: 17px 17px 0 0; }
-button.compact-instance { padding: 8px 12px; background: @nova_surface; border-color: @nova_border; border-radius: 12px; }
+.card-label { padding: 12px 14px 2px; font-size: 15px; font-weight: 650; }
+.card-meta { padding: 0 14px 13px; font-size: 12px; }
+.instance-cover { border-radius: 6px; }
+button.card .instance-cover { border-radius: 15px 15px 0 0; }
+button.compact-instance { padding: 8px 12px; background: @nova_surface; border-color: @nova_border; border-radius: 10px; }
 button.compact-instance:hover { background: @nova_raised; }
 button.compact-instance.selected { background: @nova_raised; border-color: @nova_accent_line; }
 .compact-name { font-weight: 650; }
@@ -192,19 +199,19 @@ button.compact-instance.selected { background: @nova_raised; border-color: @nova
 .instance-toolbar { border-top: 1px solid @nova_border; padding-top: 14px; }
 .instance-actions flowboxchild { padding: 0; }
 .empty-state { padding: 28px 12px; }
-button.feature { background: @nova_raised; border-color: @nova_border; border-radius: 12px; padding: 14px 16px; }
+button.feature { background: @nova_raised; border-color: @nova_border; border-radius: 10px; padding: 14px 16px; }
 button.feature:hover { background: @nova_hover; border-color: @nova_accent_line; }
 
 /* Catalog */
-.catalog-row { background: @nova_surface; border: 1px solid @nova_border; border-radius: 12px; padding: 12px; }
+.catalog-row { background: @nova_surface; border: 1px solid @nova_border; border-radius: 10px; padding: 12px; }
 .catalog-title { color: @nova_text; font-size: 15px; }
-.catalog-art { background: @nova_hover; border-radius: 8px; }
+.catalog-art { background: @nova_hover; border-radius: 6px; }
 .catalog-footer { background: @nova_control; border-radius: 10px; color: #dadde6; padding: 9px 12px; }
 .catalog-row button:not(.primary) { padding: 6px 11px; }
 .settings-row { border-top: 1px solid @nova_border; padding-top: 12px; margin-top: 4px; }
 
 /* Skin editor */
-.skin-panel { background: @nova_surface; border: 1px solid @nova_border; border-radius: 14px; padding: 12px; }
+.skin-panel { background: @nova_surface; border: 1px solid @nova_border; border-radius: 16px; padding: 12px; }
 .skin-preview { background: #0e1118; }
 .skin-canvas { background: @nova_canvas; border-radius: 6px; }
 .skin-toolbar { border-top: 1px solid @nova_border; padding-top: 10px; }
@@ -215,7 +222,7 @@ button.feature:hover { background: @nova_hover; border-color: @nova_accent_line;
 .section-title { font-size: 15px; font-weight: 700; letter-spacing: -0.1px; }
 .hero {
   border: 1px solid @nova_border;
-  border-radius: 22px;
+  border-radius: 16px;
   box-shadow: 0 22px 48px rgba(0, 0, 0, 0.5);
   min-height: 300px;
 }
@@ -225,12 +232,12 @@ button.feature:hover { background: @nova_hover; border-color: @nova_accent_line;
     linear-gradient(0deg, rgba(7, 8, 11, 0.82), rgba(7, 8, 11, 0) 55%);
 }
 .hero-content { padding: 0 36px 32px; }
-.hero-title { font-size: 46px; font-weight: 750; letter-spacing: -1.4px; }
+.hero-title { font-size: 40px; font-weight: 750; letter-spacing: -1px; }
 .hero-actions { margin-top: 8px; }
 button.play-button {
   padding: 13px 40px;
   border-radius: 999px;
-  font-size: 17px;
+  font-size: 18px;
 }
 button.play-button image { -gtk-icon-size: 20px; }
 button.feature.stat { background: @nova_surface; }
@@ -238,7 +245,7 @@ button.feature.stat:hover { border-color: @nova_border; background: @nova_surfac
 button.card-new {
   background: transparent;
   border: 1px dashed @nova_border_strong;
-  border-radius: 14px;
+  border-radius: 16px;
   color: @nova_muted;
   min-height: 132px;
 }
@@ -247,26 +254,26 @@ button.card-new:hover { border-color: @nova_accent; color: @nova_text; backgroun
 .statusbar button { padding: 2px 10px; }
 
 /* Content shelves: the count opens the installed list, two quiet actions add more. */
-.shelf-tile { background: @nova_surface; border: 1px solid @nova_border; border-radius: 18px; }
-.shelf-main { background: transparent; border-color: transparent; border-radius: 17px 17px 0 0; padding: 14px 16px 10px; }
+.shelf-tile { background: @nova_surface; border: 1px solid @nova_border; border-radius: 16px; }
+.shelf-main { background: transparent; border-color: transparent; border-radius: 15px 15px 0 0; padding: 14px 16px 10px; }
 .shelf-main:hover { background: @nova_raised; }
-.shelf-title { color: @nova_muted; font-size: 12.5px; font-weight: 600; }
-.shelf-count { font-size: 30px; font-weight: 700; letter-spacing: -0.8px; }
-.shelf-unit { color: @nova_dim; font-size: 12.5px; padding-bottom: 5px; }
+.shelf-title { color: @nova_muted; font-size: 12px; font-weight: 600; }
+.shelf-count { font-size: 28px; font-weight: 700; letter-spacing: -0.8px; }
+.shelf-unit { color: @nova_dim; font-size: 12px; padding-bottom: 5px; }
 .shelf-actions { border-top: 1px solid @nova_border; padding: 4px; border-spacing: 2px; }
-.shelf-action { background: transparent; border-color: transparent; color: @nova_text; border-radius: 9px;
+.shelf-action { background: transparent; border-color: transparent; color: @nova_text; border-radius: 10px;
                 min-height: 32px; padding: 3px 8px; font-size: 13px; font-weight: 600; }
 .shelf-action:hover { background: @nova_accent_dim; color: @nova_accent_hover; }
 .shelf-stat { padding: 14px 16px; }
 
 /* Drag and drop */
 .drop-hint { background: rgba(7, 8, 11, 0.84); }
-.drop-card { background: @nova_surface; border: 1px dashed @nova_accent; border-radius: 18px; padding: 38px 52px; }
-.drop-title { font-size: 20px; font-weight: 700; color: @nova_accent_hover; }
+.drop-card { background: @nova_surface; border: 1px dashed @nova_accent; border-radius: 16px; padding: 38px 52px; }
+.drop-title { font-size: 18px; font-weight: 700; color: @nova_accent_hover; }
 
 /* Import review */
-.import-row { background: @nova_raised; border: 1px solid @nova_border; border-radius: 12px; padding: 10px 12px; }
-.import-note { color: @nova_warm; font-size: 12.5px; padding-top: 2px; }
+.import-row { background: @nova_raised; border: 1px solid @nova_border; border-radius: 10px; padding: 10px 12px; }
+.import-note { color: @nova_warm; font-size: 12px; padding-top: 2px; }
 .import-note.form-error { color: @nova_danger; }
 
 /* ---- Motion ----
@@ -334,19 +341,19 @@ button.home-card, .me-card { transition: background-color 160ms ease-out, border
 button.play-button.launching { animation: launch-glow 1100ms ease-in-out infinite alternate; }
 
 /* Downloads center */
-.job { background: @nova_surface; border: 1px solid @nova_border; border-radius: 12px; padding: 12px 14px; }
+.job { background: @nova_surface; border: 1px solid @nova_border; border-radius: 10px; padding: 12px 14px; }
 .job-title { font-weight: 650; }
-.state { font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: @nova_control;
+.state { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: @nova_control;
          color: @nova_muted; border: 1px solid @nova_border_strong; }
 .state-running { background: @nova_accent_dim; color: @nova_accent_hover; border-color: @nova_accent_line; }
-.state-ok { background: rgba(159, 220, 180, 0.1); color: #9fdcb4; border-color: rgba(159, 220, 180, 0.3); }
+.state-ok { background: rgba(159, 220, 180, 0.1); color: @nova_ok; border-color: rgba(159, 220, 180, 0.3); }
 .state-error { background: rgba(255, 169, 154, 0.08); color: @nova_danger; border-color: rgba(255, 169, 154, 0.3); }
 progressbar.job-bar trough { min-height: 6px; }
 progressbar.job-bar progress { min-height: 6px; }
 
 /* Settings rows */
 .opt-row { padding: 9px 0; border-bottom: 1px solid @nova_border; }
-.opt-hint { color: @nova_dim; font-size: 12.5px; }
+.opt-hint { color: @nova_dim; font-size: 12px; }
 switch { background: @nova_control; border: 1px solid @nova_border_strong; border-radius: 999px; transition: background-color 160ms ease-out; }
 switch:checked { background: @nova_accent; border-color: @nova_accent; }
 switch slider { background: @nova_muted; border-radius: 999px; min-width: 18px; min-height: 18px; margin: 2px;
@@ -354,18 +361,18 @@ switch slider { background: @nova_muted; border-radius: 999px; min-width: 18px; 
 switch:checked slider { background: #06161b; }
 
 /* Sidebar footer card: version + update state, settings gear */
-.me-card { background: @nova_surface; border: 1px solid @nova_border; border-radius: 15px; padding: 7px; margin-bottom: 8px;
+.me-card { background: @nova_surface; border: 1px solid @nova_border; border-radius: 16px; padding: 7px; margin-bottom: 8px;
            transition: border-color 180ms ease-out, background-color 180ms ease-out; }
 .me-card.update { border-color: @nova_accent_line; background: @nova_accent_dim; }
 button.me-main { background: transparent; border-color: transparent; padding: 4px 6px; border-radius: 10px; }
 button.me-main:hover { background: @nova_control; }
 .me-logo { background: @nova_canvas; border: 1px solid @nova_border_strong;
-           min-width: 38px; min-height: 38px; color: @nova_accent; border-radius: 11px;
+           min-width: 38px; min-height: 38px; color: @nova_accent; border-radius: 10px;
            box-shadow: inset 0 0 14px rgba(143, 214, 232, 0.10); }
 .me-card:hover .me-logo { border-color: @nova_accent_line; }
 .me-logo { transition: border-color 200ms ease-out; }
-.me-title { font-weight: 650; font-size: 13.5px; letter-spacing: 0.2px; }
-.me-note { color: @nova_dim; font-size: 11.5px; }
+.me-title { font-weight: 650; font-size: 14px; letter-spacing: 0.2px; }
+.me-note { color: @nova_dim; font-size: 12px; }
 .me-card.update .me-note { color: @nova_accent; }
 button.me-gear { background: transparent; border-color: transparent; padding: 9px; border-radius: 10px; color: @nova_dim; }
 button.me-gear:hover { background: @nova_control; color: @nova_text; }
@@ -384,28 +391,28 @@ entry:disabled, spinbutton:disabled, combobox entry:disabled { opacity: 0.5; }
 
 /* Instance actions menu: grouped, left-aligned and scrollable */
 .action-menu { padding: 6px; }
-.action-menu button { padding: 7px 12px; border-radius: 8px; }
+.action-menu button { padding: 7px 12px; border-radius: 6px; }
 .menu-caption { color: @nova_dim; font-size: 11px; font-weight: 700; letter-spacing: 1px; margin: 8px 12px 2px; }
 .menu-separator { margin: 6px 4px 2px; background: @nova_border; min-height: 1px; }
 
 /* Status row: one quiet strip instead of four cards */
 .home-strip { margin-top: -6px; background: transparent; border: none; border-radius: 0; }
-button.home-card { background: transparent; border: none; border-radius: 12px; padding: 8px 14px 8px 0;
+button.home-card { background: transparent; border: none; border-radius: 10px; padding: 8px 14px 8px 0;
                    border-right: 1px solid @nova_border; margin-right: 14px; }
 button.home-card:last-child { border-right: none; }
 button.home-card:hover { background: @nova_surface; }
 .home-title { color: @nova_dim; font-size: 11px; font-weight: 700; letter-spacing: 1px; }
-.home-text { font-weight: 600; font-size: 13.5px; }
+.home-text { font-weight: 600; font-size: 14px; }
 
 /* Forms: titled sections made of rows (name and help on the left, control on the right) */
 .form-page { padding: 6px 6px 26px 0; }
 .form-section { color: @nova_muted; font-size: 12px; font-weight: 700; letter-spacing: 0.8px; }
-.form-card { background: @nova_surface; border: 1px solid @nova_border; border-radius: 18px; }
+.form-card { background: @nova_surface; border: 1px solid @nova_border; border-radius: 16px; }
 .form-row { padding: 12px 16px; border-bottom: 1px solid @nova_border; }
 .form-row:last-child { border-bottom: none; }
-.form-note { color: @nova_muted; font-size: 12.5px; padding: 11px 16px; background: @nova_raised;
-             border-top: 1px solid @nova_border; border-radius: 0 0 13px 13px; }
-.form-status { color: @nova_warm; font-size: 12.5px; padding: 2px 0 6px; }
+.form-note { color: @nova_muted; font-size: 12px; padding: 11px 16px; background: @nova_raised;
+             border-top: 1px solid @nova_border; border-radius: 0 0 15px 15px; }
+.form-status { color: @nova_warm; font-size: 12px; padding: 2px 0 6px; }
 .page .dialog-action-area { padding: 12px 0 8px; }
 .page .dialog-action-area button { min-width: 96px; }
 
@@ -436,7 +443,7 @@ spinbutton text, entry text { color: @nova_text; }
 .game-tab { background: transparent; border: 1px solid transparent; box-shadow: none; padding: 7px 14px; color: @nova_muted; border-radius: 999px; font-weight: 500; transition: background-color 150ms ease-out, color 150ms ease-out; }
 .game-tab:hover { background: @nova_control; color: @nova_text; }
 .game-tab.active { color: @nova_accent; background: @nova_accent_dim; border-color: @nova_accent_line; }
-.game-card { background: @nova_surface; border: 1px solid @nova_border; border-radius: 14px; padding: 10px 10px 12px; }
+.game-card { background: @nova_surface; border: 1px solid @nova_border; border-radius: 16px; padding: 10px 10px 12px; }
 .game-card:hover { border-color: @nova_border_strong; background: @nova_raised; }
 .game-card .card-label { padding: 6px 2px 0; font-size: 14px; }
 .game-card .card-meta { padding: 0 2px 4px; }
@@ -446,7 +453,7 @@ spinbutton text, entry text { color: @nova_text; }
 .game-play:focus-visible, .game-tab:focus-visible, .friend-chip:focus-visible { outline: 2px solid @nova_accent; outline-offset: 2px; }
 .game-star { background: rgba(7, 8, 11, 0.72); border: none; border-radius: 999px; color: #eef0f5; }
 .game-star:hover { background: rgba(7, 8, 11, 0.9); }
-.friend-chip { background: transparent; border: none; box-shadow: none; padding: 6px; border-radius: 14px; min-width: 76px; }
+.friend-chip { background: transparent; border: none; box-shadow: none; padding: 6px; border-radius: 16px; min-width: 76px; }
 .friend-chip:hover { background: @nova_control; }
 .friend-avatar { border-radius: 999px; background: @nova_surface; border: 1px solid @nova_border_strong; }
 .game-star { min-width: 20px; min-height: 20px; padding: 2px; margin: 2px; }
@@ -454,16 +461,231 @@ spinbutton text, entry text { color: @nova_text; }
 .roblox-back:hover { background: @nova_hover; }
 .game-play.paid { background: transparent; border-color: @nova_border_strong; color: @nova_text; }
 .game-play.paid:hover { background: @nova_accent; border-color: @nova_accent; color: #06161b; }
-.game-card.gate { padding: 12px; border-radius: 18px; }
+.game-card.gate { padding: 12px; border-radius: 16px; }
 .account-bar { padding: 10px 14px; }
 button.sign-out { background: transparent; border: 1px solid @nova_border_strong; color: @nova_muted; border-radius: 10px; padding: 6px 12px; min-height: 0; }
 button.sign-out:hover { border-color: @nova_danger; color: @nova_danger; background: transparent; }
 button.sign-out:focus-visible { outline: 2px solid @nova_accent; outline-offset: 2px; }
 .skin-list { background: transparent; }
-.skin-list row { border-radius: 8px; }
+.skin-list row { border-radius: 6px; color: @nova_text; }
 .skin-list row:selected { background: @nova_accent_dim; color: @nova_text; }
-.skin-thumb { border-radius: 4px; background: @nova_control; }
+.skin-thumb { border-radius: 6px; background: @nova_control; }
 .skin-equip { border-top: 1px solid @nova_border; padding-top: 10px; }
 button.skin-tool { padding: 5px 11px; min-height: 0; }
 .launch-screen { background-color: rgba(8, 10, 14, 0.95); }
-.launch-card { padding: 28px 36px; background: @nova_surface; border: 1px solid @nova_border; border-radius: 20px; min-width: 420px; }
+.launch-card { padding: 28px 36px; background: @nova_surface; border: 1px solid @nova_border; border-radius: 16px; min-width: 420px; }
+
+/* ======== Rediseño 1.18 ========
+   Marco: barra de título de 56 px, lateral de 224 px y dock de 40 px. Cuatro radios (16 / 10 / 6 / píldora). */
+headerbar.nova-titlebar { min-height: 56px; padding: 0 10px 0 18px; }
+.brand-box { min-width: 190px; }
+.brand { font-size: 15px; font-weight: 700; letter-spacing: 0.1px; }
+.game-switch { margin-left: 0; }
+.seg button.seg-button { padding: 5px 16px; min-height: 20px; font-size: 13px; font-weight: 600; }
+.game-switch button.seg-button { padding: 4px 14px; }
+.seg { margin: 0; }
+.game-dot { min-width: 16px; min-height: 16px; border-radius: 6px; }
+.dot-minecraft { background-image: linear-gradient(180deg, #6fae4a 40%, #8a5a3b 40%); }
+.dot-roblox { background: @nova_muted; border-radius: 4px; }
+.search-box { margin: 0 24px; }
+.top-search { min-width: 420px; min-height: 20px; padding-top: 0; padding-bottom: 0; }
+.kbd { color: @nova_dim; font-size: 11px; font-weight: 700; border: 1px solid @nova_border_strong; border-radius: 6px; padding: 1px 6px; }
+.account-switcher > button { padding: 4px 12px 4px 8px; min-height: 28px; }
+.account-switcher label.kind { color: @nova_dim; font-size: 11px; font-weight: 600; }
+
+.sidebar { min-width: 0; padding: 6px 12px 10px 12px; }
+.nav-caption { color: @nova_dim; font-size: 11px; font-weight: 700; letter-spacing: 1px; margin: 18px 12px 6px; }
+button.nav-button { border-radius: 10px; padding: 7px 12px; min-height: 20px; font-size: 14px; font-weight: 500; }
+button.nav-active { font-weight: 600; }
+button.nav-active .ico, button.nav-active label { color: @nova_accent_hover; }
+.nav-badge { color: @nova_dim; font-size: 11px; font-weight: 700; }
+.nav-badge.alert { color: @nova_warm; }
+button.nav-active .nav-badge { color: @nova_accent_hover; }
+.me-link { background: transparent; border: none; box-shadow: none; padding: 0; min-height: 0; color: @nova_dim; font-size: 12px; }
+.me-link:hover { color: @nova_text; background: transparent; }
+.me-card { margin-bottom: 0; }
+
+/* Dock de actividad */
+.statusbar { min-height: 40px; padding: 0 22px 0 18px; font-size: 12px; background: @nova_sidebar; color: @nova_muted; }
+.dock-text { color: @nova_muted; font-size: 12px; }
+.dock-pulse { min-width: 8px; min-height: 8px; border-radius: 999px; background: @nova_dim; }
+.dock-pulse.pulse-ok { background: @nova_ok; }
+.dock-pulse.pulse-run { background: @nova_accent; box-shadow: 0 0 0 3px @nova_accent_dim; }
+.dock-sep { min-width: 1px; min-height: 16px; background: @nova_border_strong; margin: 12px 0; }
+.statusbar button.dock-link { background: transparent; border: none; box-shadow: none; padding: 0 2px; min-height: 0;
+                              color: @nova_accent_hover; font-size: 12px; font-weight: 600; }
+
+/* Biblioteca */
+.page-sub { color: @nova_muted; font-size: 13px; }
+.main { padding: 26px 32px 20px; }
+button.icon-button { padding: 0; min-width: 36px; min-height: 36px; border-radius: 10px; }
+button.icon-button.flat-menu, menubutton.flat-menu > button { background: transparent; border-color: transparent; min-width: 30px; min-height: 30px; color: @nova_muted; }
+menubutton.icon-button > button { padding: 0; min-width: 36px; min-height: 36px; border-radius: 10px; }
+menubutton.flat-menu > button { min-width: 30px; min-height: 30px; background: transparent; border-color: transparent; color: @nova_muted; }
+menubutton.flat-menu > button:hover { background: @nova_hover; color: @nova_text; }
+.hero { min-height: 232px; border-radius: 16px; }
+.hero-content { padding: 0 32px; }
+.hero-meta { color: @nova_muted; font-size: 13px; margin-bottom: 8px; }
+.hero-actions { margin-top: 6px; }
+.hero-backup { margin: 0 14px 14px 0; }
+button.play-button { padding: 8px 34px 8px 28px; min-height: 30px; border-radius: 999px; font-size: 18px; }
+.chip-dark { background: rgba(7, 8, 11, 0.72); border: 1px solid rgba(238, 240, 245, 0.22); color: #eef0f5; padding: 3px 10px; font-size: 12px; }
+.chip-dark label, .chip-dark .ico { color: #eef0f5; }
+.hero button:not(.primary), .hero menubutton > button { background-color: rgba(11, 13, 18, 0.62); border-color: rgba(238, 240, 245, 0.24); color: #eef0f5; }
+.hero menubutton > button .ico { color: #eef0f5; }
+.filter-seg button.seg-button { padding: 4px 14px; font-size: 13px; }
+.seg-count { font-size: 11px; font-weight: 700; color: @nova_dim; }
+.seg button.seg-active .seg-count { color: @nova_accent_hover; }
+.view-seg button.seg-icon { padding: 5px 12px; }
+.view-seg button.seg-icon .ico { color: @nova_muted; }
+.view-seg button.seg-active .ico { color: @nova_accent_hover; }
+.order-menu > button { min-height: 20px; padding: 7px 12px; }
+.inst-card { background: @nova_surface; border: 1px solid @nova_border; border-radius: 16px; }
+.inst-card:hover { border-color: @nova_border_strong; background: @nova_raised; }
+.inst-card.selected { border: 2px solid @nova_accent; }
+.inst-card .instance-cover { border-radius: 14px 14px 0 0; }
+.inst-info { padding: 10px 8px 10px 14px; }
+.inst-card .card-label { padding: 0; font-size: 14px; font-weight: 650; }
+.inst-card .card-meta { padding: 0; font-size: 12px; color: @nova_dim; }
+button.card-play { background: @nova_accent; border-color: @nova_accent; color: #06161b; min-width: 34px; min-height: 34px;
+                   border-radius: 999px; opacity: 0; }
+button.card-play .ico { color: #06161b; }
+.inst-card:hover button.card-play { opacity: 1; }
+button.card-new { min-height: 188px; }
+.card-new-title { font-size: 14px; font-weight: 600; color: @nova_muted; }
+.list-instance { background: @nova_surface; border: 1px solid @nova_border; border-radius: 10px; padding: 8px 12px; }
+.list-instance:hover { background: @nova_raised; border-color: @nova_border_strong; }
+.list-instance.selected { border-color: @nova_accent_line; background: @nova_accent_dim; }
+.card-label-row { font-weight: 650; font-size: 14px; }
+.card-meta-row { color: @nova_dim; font-size: 12px; }
+button.tint, .tint { background: @nova_accent_dim; border-color: @nova_accent_line; color: @nova_accent_hover; }
+button.tint .ico, button.tint label { color: @nova_accent_hover; }
+.account-switcher > button { padding: 2px 12px 2px 8px; min-height: 24px; }
+headerbar.nova-titlebar > windowhandle > box { min-height: 0; }
+headerbar.nova-titlebar windowcontrols button { min-height: 28px; min-width: 32px; padding: 0; margin: 0; }
+headerbar.nova-titlebar windowcontrols button > image { min-height: 16px; min-width: 16px; }
+headerbar.nova-titlebar { min-height: 56px; }
+headerbar.nova-titlebar > windowhandle { min-height: 56px; }
+headerbar.nova-titlebar > windowhandle > box { padding: 0; margin: 0; min-height: 0; }
+headerbar.nova-titlebar > windowhandle { padding: 0; margin: 0; }
+.me-card { padding: 8px; }
+.me-logo { min-width: 34px; min-height: 34px; border-radius: 6px; }
+.me-title { font-size: 13px; font-weight: 650; letter-spacing: 0; }
+.me-note, .me-link { font-size: 11px; }
+button.me-gear { padding: 0; min-width: 32px; min-height: 32px; border-radius: 10px; }
+
+/* Página de instancia */
+.page { padding: 26px 32px 20px; }
+.page-banner { min-height: 190px; border-radius: 16px; }
+.banner-row { padding: 0 28px; }
+.page-banner .hero-title { font-size: 40px; }
+.banner-actions { padding-bottom: 26px; }
+.crumb { color: @nova_muted; font-size: 13px; font-weight: 500; }
+.crumb-now { color: #eef0f5; font-weight: 600; }
+button.crumb-back { background: transparent; border-color: transparent; box-shadow: none; padding: 0; min-height: 0; color: @nova_muted; }
+button.crumb-back:hover { background: transparent; color: #eef0f5; }
+button.crumb-back .ico { color: @nova_muted; }
+button.star-on .ico { color: @nova_warm; }
+.page-tabs { border-bottom: 1px solid @nova_border; padding: 0; }
+button.page-tab { background: transparent; border: none; border-bottom: 2px solid transparent; border-radius: 0; box-shadow: none;
+                  padding: 0 2px 10px; min-height: 20px; color: @nova_muted; font-size: 14px; font-weight: 600; }
+button.page-tab:hover { background: transparent; color: @nova_text; }
+button.page-tab.tab-on { color: @nova_text; border-bottom-color: @nova_accent; }
+.tab-count { color: @nova_dim; font-size: 11px; font-weight: 700; }
+.tab-body { padding: 4px 0 8px; }
+.tab-body > .embedded { padding: 0; }
+.embedded .menu { padding: 0; }
+.card-box { background: @nova_surface; border: 1px solid @nova_border; border-radius: 16px; }
+.card-head { padding: 12px 18px; border-bottom: 1px solid @nova_border; }
+.list-row { padding: 12px 16px; border-bottom: 1px solid @nova_border; }
+.list-row:last-child { border-bottom: none; }
+.row-title { font-weight: 600; font-size: 14px; }
+.empty-row { color: @nova_dim; padding: 18px; }
+.thumb { min-width: 40px; min-height: 40px; border-radius: 6px; background: @nova_hover; }
+.thumb picture { border-radius: 6px; }
+.state { border: 1px solid @nova_border_strong; border-radius: 999px; padding: 1px 9px; font-size: 12px; font-weight: 700; color: @nova_muted; background: @nova_control; }
+.state-plain { color: @nova_muted; }
+.side-column { min-width: 320px; }
+.data-card { padding: 16px 20px; }
+.kv-row { padding: 10px 0; border-bottom: 1px solid @nova_border; }
+.kv-row:last-child { border-bottom: none; }
+.kv-key { color: @nova_dim; font-size: 13px; }
+.kv-value { font-weight: 600; font-size: 13px; }
+.note { background: @nova_raised; border: 1px solid @nova_border; border-radius: 10px; padding: 12px 14px; color: @nova_muted; }
+.note .ico { color: @nova_muted; }
+.note.note-warn { background: rgba(241, 212, 155, 0.08); border-color: rgba(241, 212, 155, 0.3); }
+.note.note-warn .ico { color: @nova_warm; }
+.note-title { color: @nova_text; font-weight: 600; font-size: 13px; }
+button.note-link { background: transparent; border: none; box-shadow: none; padding: 0; min-height: 0; color: @nova_accent_hover; font-weight: 600; font-size: 13px; }
+button.shot { padding: 0; border-radius: 10px; border: 1px solid @nova_border; }
+.state.state-ok { background: rgba(159, 220, 180, 0.08); border-color: rgba(159, 220, 180, 0.3); color: @nova_ok; }
+.state.state-warn { background: rgba(241, 212, 155, 0.08); border-color: rgba(241, 212, 155, 0.3); color: @nova_warm; }
+.state.state-err { background: rgba(255, 169, 154, 0.08); border-color: rgba(255, 169, 154, 0.3); color: @nova_danger; }
+.state.state-run { background: @nova_accent_dim; border-color: @nova_accent_line; color: @nova_accent_hover; }
+.hero button.crumb-back, .hero button.crumb-back:hover { background: transparent; border-color: transparent; padding: 0; min-height: 0; }
+
+/* Lanzamiento en la página y dock */
+.launch-box { margin-top: 0; }
+.launch-card { background: @nova_surface; border: 1px solid @nova_border; border-radius: 16px; padding: 22px 24px; }
+.launch-title { font-size: 18px; font-weight: 700; letter-spacing: -0.2px; }
+.launch-side { min-width: 300px; }
+.step-name { font-weight: 600; font-size: 13px; }
+.step-caption { color: @nova_dim; font-size: 12px; }
+.step-mark { min-width: 20px; min-height: 20px; border-radius: 999px; border: 1.5px solid @nova_border_strong; }
+.step-mark.step-done { background: @nova_accent; border-color: @nova_accent; }
+.step-mark.step-active { border-color: @nova_accent; box-shadow: inset 0 0 0 4px @nova_accent_dim; }
+.step-mark.step-failed { border-color: @nova_danger; box-shadow: inset 0 0 0 4px rgba(255, 169, 154, 0.2); }
+progressbar.step-bar trough, progressbar.dock-bar trough { min-height: 6px; border-radius: 6px; background: @nova_control; }
+progressbar.step-bar progress, progressbar.dock-bar progress { min-height: 6px; border-radius: 6px; background: @nova_accent; }
+progressbar.dock-bar { min-width: 200px; }
+.console { background: @nova_console; border: 1px solid @nova_border; border-radius: 10px; padding: 14px 16px;
+           font-family: "Noto Sans Mono", "Adwaita Mono", "Cascadia Mono", monospace; font-size: 12px; color: @nova_muted; }
+
+/* Respaldos y listas */
+.group-row { padding: 10px 16px; background: @nova_raised; border-bottom: 1px solid @nova_border; }
+.mono-meta { font-family: "Noto Sans Mono", "Adwaita Mono", monospace; font-size: 11px; color: @nova_dim; }
+.list-row.sel, .backup-row.sel { background: @nova_accent_dim; border-left: 3px solid @nova_accent; }
+.note.note-err { background: rgba(255, 169, 154, 0.08); border-color: rgba(255, 169, 154, 0.3); }
+.note.note-err .ico { color: @nova_danger; }
+.thumb-sm { border-radius: 6px; }
+
+/* Estadísticas */
+.bar-row { padding: 6px 0; }
+progressbar.neutral-bar trough { min-height: 8px; border-radius: 6px; background: @nova_control; }
+progressbar.neutral-bar progress { min-height: 8px; border-radius: 6px; background: @nova_bar; }
+.chart { color: @nova_bar; }
+.warm { color: @nova_warm; }
+
+/* Barra superior: selector, buscador y cuenta con 36 px de alto, centrados (igual que las maquetas) */
+.game-switch.seg { padding: 3px; min-height: 30px; }
+.game-switch button.seg-button { min-height: 30px; padding: 0 14px; }
+.search-box { margin: 0 24px; min-width: 460px; }
+.top-search { min-height: 36px; padding-top: 0; padding-bottom: 0; }
+.account-switcher > button { min-height: 36px; padding: 0 12px 0 6px; border-radius: 999px; }
+
+/* Descubrir */
+button.filter-chip { background: transparent; border: 1px solid @nova_border_strong; border-radius: 999px; padding: 4px 12px; min-height: 20px; font-size: 13px; font-weight: 600; color: @nova_muted; box-shadow: none; }
+button.filter-chip:hover { color: @nova_text; background: @nova_control; }
+button.filter-chip.on { background: @nova_accent_dim; border-color: @nova_accent_line; color: @nova_accent_hover; }
+button.filter-chip.on label, button.filter-chip.on .ico { color: @nova_accent_hover; }
+.tag { border: 1px solid @nova_border_strong; border-radius: 999px; padding: 1px 9px; font-size: 11px; font-weight: 600; color: @nova_muted; }
+.letter-tile { border-radius: 10px; background: @nova_accent_dim; }
+.letter-tile .letter { font-size: 18px; font-weight: 700; color: @nova_accent_hover; }
+.nav-caption-flat { color: @nova_dim; font-size: 11px; font-weight: 700; letter-spacing: 1px; }
+.list-row.dim label, .list-row.dim .letter { color: @nova_dim; }
+button.tool-tile { padding: 8px 6px; min-height: 0; }
+button.tool-tile label { font-size: 11px; }
+.skin-editor .skin-panel { padding: 14px; }
+
+/* Servidores */
+.ping-bar { background: @nova_bar; border-radius: 1px; }
+.ping-bar.on { background: @nova_ok; }
+.ping-bar.on.warm { background: @nova_warm; }
+label.warm { color: @nova_warm; }
+label.danger-text { color: @nova_danger; }
+button.danger-outline { background: transparent; border-color: rgba(255, 169, 154, 0.45); color: @nova_danger; }
+button.danger-outline label, button.danger-outline .ico { color: @nova_danger; }
+button.danger-outline:hover { background: rgba(255, 169, 154, 0.1); }
+.mono-meta-strong { font-family: "Noto Sans Mono", "Adwaita Mono", monospace; font-size: 12px; font-weight: 600; color: @nova_text; }
+button.dock-link-inline { background: transparent; border: none; box-shadow: none; padding: 0 2px; min-height: 0; color: @nova_accent_hover; font-size: 12px; font-weight: 600; }
+.address-strip { padding: 10px 16px; }

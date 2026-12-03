@@ -17,6 +17,9 @@
 @define-color nova_accent_line #9fcddb;
 @define-color nova_danger #b4233f;
 @define-color nova_warm #8a5a00;
+@define-color nova_ok #2a7a45;
+@define-color nova_bar #c4ccd7;
+@define-color nova_console #ffffff;
 
 headerbar, .titlebar { background-color: @nova_sidebar; }
 button.primary { background-color: #0e7490; border-color: #0e7490; color: #ffffff; }
@@ -67,3 +70,17 @@ headerbar windowcontrols button.close:hover > image { color: #b4233f; }
 
 .game-play.paid:hover { color: #ffffff; }
 .state-error { background: rgba(180, 35, 63, 0.08); border-color: rgba(180, 35, 63, 0.3); }
+
+.chip-dark { background: rgba(7, 8, 11, 0.72); color: #eef0f5; }
+.chip-dark label, .hero label.chip-dark, label.chip.chip-dark { color: #eef0f5; }
+.statusbar button.dock-link { color: #0b5f77; }
+button.card-play, button.card-play .ico { color: #ffffff; }
+.inst-card:hover { background: #f7f9fb; }
+.crumb-now { color: #eef0f5; }
+.note.note-warn { background: rgba(138, 90, 0, 0.07); border-color: rgba(138, 90, 0, 0.3); }
+button.note-link { color: #0b5f77; }
+.state.state-ok { background: rgba(42, 122, 69, 0.08); border-color: rgba(42, 122, 69, 0.3); }
+.state.state-warn { background: rgba(138, 90, 0, 0.07); border-color: rgba(138, 90, 0, 0.3); }
+.state.state-err { background: rgba(180, 35, 63, 0.06); border-color: rgba(180, 35, 63, 0.3); }
+.note.note-err { background: rgba(180, 35, 63, 0.06); border-color: rgba(180, 35, 63, 0.3); }
+button.filter-chip.on, button.filter-chip.on label { color: #0b5f77; }

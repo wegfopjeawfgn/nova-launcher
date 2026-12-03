@@ -43,3 +43,15 @@ def summary(*, recent, names, now, downloading, queued, account, update):
     cards.append({"key": "account", "title": "Cuenta", "text": text})
     cards.append({"key": "nova", "title": "Nova", "text": f"Hay una versión nueva: {update}" if update else "Al día"})
     return cards
+
+
+def when_text(now, when):
+    """«hoy, 22:40» / «ayer, 22:40» / «hace 3 días»: calendar days in local time, so 00:10 is already «ayer» at 23:50."""
+    from datetime import datetime
+    moment, today = datetime.fromtimestamp(when), datetime.fromtimestamp(now)
+    days = (today.date() - moment.date()).days
+    if days == 0:
+        return i18n.tr("hoy") + f", {moment:%H:%M}"
+    if days == 1:
+        return i18n.tr("ayer") + f", {moment:%H:%M}"
+    return ago(now - when)

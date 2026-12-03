@@ -67,11 +67,24 @@ class DescargasMixin:
 
     def show_downloads(self):
         dialog = Gtk.Window(title="Descargas", transient_for=self.window, modal=False, default_width=560)
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, css_classes=["menu"])
-        box.append(label("Centro de descargas", "subheading"))
+        dialog.bare = True
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        head = Gtk.Box(spacing=10, valign=Gtk.Align.END)
+        titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
+        titles.append(label("Descargas", "heading"))
+        titles.append(label("Una cola para todo: Minecraft, Java, mods, modpacks e importaciones. Se hacen de a una.",
+                            "page-sub"))
+        head.append(titles)
+        page.append(head)
+        columns = Gtk.Box(spacing=20, vexpand=True)
+        page.append(columns)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, hexpand=True)
+        columns.append(box)
+        current = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, css_classes=["card-box", "data-card"])
+        box.append(current)
         text = label(self.download_progress, "muted")
         text.set_wrap(True)
-        box.append(text)
+        current.append(text)
 
         def cancel_current():
             if self.cancel_download:
@@ -81,9 +94,10 @@ class DescargasMixin:
 
         control = button("Cancelar descarga", cancel_current)
         control.set_sensitive(self.cancel_download is not None)
-        box.append(control)
+        control.set_halign(Gtk.Align.START)
+        current.append(control)
         self.download_view = text, control
-        box.append(label("Historial reciente", "subheading"))
+        box.append(label("Historial reciente", "section-title"))
         rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         scroller = Gtk.ScrolledWindow(min_content_height=170, vexpand=True,
                                       hscrollbar_policy=Gtk.PolicyType.NEVER)
@@ -134,7 +148,13 @@ class DescargasMixin:
 
         render()
         self.history_view = render
-        box.append(button("Limpiar historial", lambda: (self.history.clear_finished(), render()), "quiet-button"))
+        head.append(button("Limpiar historial", lambda: (self.history.clear_finished(), render()), "quiet-button"))
+        storage = self.embed(self.show_storage)  # Almacenamiento vive ahora dentro de Descargas
+        if storage is not None:
+            side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["side-column", "card-box", "data-card"],
+                           valign=Gtk.Align.START)
+            side.append(storage)
+            columns.append(side)
 
         def closed(*_):
             self.history_view = None
@@ -143,7 +163,7 @@ class DescargasMixin:
             return False
 
         dialog.connect("close-request", closed)
-        dialog.set_child(box)
+        dialog.set_child(page)
         self.show_page(dialog)
 
     def show_storage(self):

@@ -22,6 +22,22 @@ class InsightsTests(unittest.TestCase):
     def add(self, instance="a", seconds=60, **extra):
         return estadisticas.record_session(instance, started_at=1_700_000_000.0, seconds=seconds, **extra)
 
+    def test_daily_and_period_filter(self):
+        from datetime import datetime
+        now = datetime(2026, 12, 3, 12, 0).astimezone()
+        day = lambda d, h=10: datetime(2026, 12, d, h, 0).timestamp()
+        estadisticas.record_session("a", started_at=day(3), seconds=3600)
+        estadisticas.record_session("a", started_at=day(3, 20), seconds=600)
+        estadisticas.record_session("b", started_at=day(1), seconds=1800)
+        estadisticas.record_session("b", started_at=datetime(2026, 10, 1, 9, 0).timestamp(), seconds=99)
+        series = estadisticas.daily(14, now)
+        self.assertEqual(len(series), 14)
+        self.assertEqual(series[-1][1], 4200)        # hoy: 3600 + 600
+        self.assertEqual(series[-3][1], 1800)        # 1-dic
+        self.assertEqual(sum(sec for _, sec in series), 6000)   # lo de octubre queda fuera
+        self.assertEqual(estadisticas.summary(days=7, now=now)["sessions"], 3)
+        self.assertEqual(estadisticas.summary(now=now)["sessions"], 4)
+
     def test_accumulates_and_writes_in_root(self):
         self.assertTrue(self.add("a", 30, launch_seconds=2.5))
         self.add("b", 10, ok=False)

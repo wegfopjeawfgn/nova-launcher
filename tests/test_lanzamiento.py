@@ -23,6 +23,15 @@ class StageTests(unittest.TestCase):
         self.assertEqual(lz.state_of(1, 1, failed=True), "failed")
         self.assertEqual(lz.state_of(0, 1, failed=True), "done")
 
+    def test_cancel_stops_before_the_game_opens_but_not_after(self):
+        import threading
+        event = threading.Event()
+        lz.check_cancel(event, "Descargando recursos de Minecraft…")  # sin cancelar: no pasa nada
+        event.set()
+        with self.assertRaises(lz.Cancelled):
+            lz.check_cancel(event, "Iniciando Minecraft…")
+        lz.check_cancel(event, "Minecraft abierto · Alex")  # ya hay proceso: se deja terminar
+
 
 if __name__ == "__main__":
     unittest.main()

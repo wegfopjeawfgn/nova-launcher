@@ -14,6 +14,7 @@ gi.require_foreign("cairo")
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
 
 import integraciones
+from iconos import Ico
 import motor
 import skin3d
 import skinlib
@@ -123,8 +124,9 @@ class Editor:
         selection = motor.read(self.profile_settings, {})
         self.slim = selection.get("model") == "slim"
         self.window = Gtk.Window(title="Editor de skins", transient_for=app.window, default_width=980, default_height=700)
+        self.window.bare = True
         self.window.connect("close-request", self.on_close)
-        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, css_classes=["menu", "skin-editor"])
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, css_classes=["skin-editor", "tab-body"])
         self.window.set_child(root)
         root.append(self.build_header())
         body = Gtk.Box(spacing=12, vexpand=True)
@@ -141,6 +143,7 @@ class Editor:
             self.open_file(self.library / self.profile / file, library=True)
         else:
             self.say("Elegí una skin de tu biblioteca, importá un PNG o pintá sobre la que está abierta.")
+        self.show_view("3d")
         self.sync_controls()
         app.show_page(self.window)
 
@@ -154,20 +157,38 @@ class Editor:
         return widget
 
     def build_header(self):
-        header = Gtk.Box(spacing=8)
-        title = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
-        title.append(Gtk.Label(label="Skins", xalign=0, css_classes=["subheading"]))
-        title.append(Gtk.Label(label=f"Perfil · {self.profile}", xalign=0, css_classes=["muted"]))
+        header = Gtk.Box(spacing=8, valign=Gtk.Align.END)
+        title = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
+        title.append(Gtk.Label(label="Skins", xalign=0, css_classes=["heading"]))
+        title.append(Gtk.Label(label="Editá, guardá y equipá skins en tus perfiles. Las de Microsoft se cambian en minecraft.net.",
+                               xalign=0, css_classes=["page-sub"]))
         header.append(title)
-        header.append(self.control("Importar PNG", lambda: self.choose(False), tooltip="Abrir una skin de tu equipo"))
-        header.append(self.control("Exportar PNG", lambda: self.choose(True), tooltip="Guardar la skin como imagen"))
-        header.append(self.control("De un jugador", self.player_dialog, tooltip="Traer la skin actual de un jugador por su nombre"))
-        header.append(self.control("Comunidad", self.open_community, tooltip="Buscar skins en Planet Minecraft"))
+        seg = Gtk.Box(css_classes=["seg"], valign=Gtk.Align.CENTER)
+        for name, action, tip in (("Mi biblioteca", None, ""), ("Comunidad", self.open_community, "Buscar skins en Planet Minecraft"),
+                                  ("De un jugador", self.player_dialog, "Traer la skin actual de un jugador por su nombre")):
+            item = Gtk.Button(label=name, css_classes=["seg-button"] + (["seg-active"] if action is None else []), tooltip_text=tip or None)
+            if action:
+                item.connect("clicked", lambda _, a=action: a())
+            seg.append(item)
+        header.append(seg)
         return header
 
+    def icon_control(self, icon, action, tip):
+        widget = Gtk.Button(css_classes=["icon-button"], tooltip_text=tip, valign=Gtk.Align.CENTER)
+        widget.set_child(Ico(icon, 16))
+        widget.connect("clicked", lambda _: action())
+        widget.update_property([Gtk.AccessibleProperty.LABEL], [tip])
+        return widget
+
     def build_library(self):
-        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, css_classes=["skin-panel"], width_request=190)
-        panel.append(Gtk.Label(label="Mis skins", xalign=0, css_classes=["form-label"]))
+        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, css_classes=["skin-panel"], width_request=240)
+        head = Gtk.Box(spacing=8)
+        head.append(Gtk.Label(label="Biblioteca", xalign=0, css_classes=["section-title"]))
+        self.count_label = Gtk.Label(xalign=0, hexpand=True, css_classes=["page-sub"])
+        head.append(self.count_label)
+        head.append(self.icon_control("plus", self.new_skin, "Empezar una skin en blanco"))
+        head.append(self.icon_control("upload", lambda: self.choose(False), "Abrir una skin de tu equipo (PNG)"))
+        panel.append(head)
         self.rows = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE, css_classes=["skin-list"])
         self.rows.connect("row-selected", self.on_row)
         self.rows.update_property([Gtk.AccessibleProperty.LABEL], ["Biblioteca de skins"])
@@ -176,38 +197,42 @@ class Editor:
         self.empty = Gtk.Label(label="Todavía no guardaste ninguna.", wrap=True, xalign=0, css_classes=["muted"])
         panel.append(self.empty)
         actions = Gtk.Box(spacing=6)
-        actions.append(self.control("Nueva", self.new_skin, tooltip="Empezar una skin en blanco"))
+        actions.append(self.control("Guardar como…", lambda: self.save_dialog(as_new=True)))
         self.delete_button = self.control("Eliminar", self.delete_current, tooltip="Borrar la skin elegida de la biblioteca")
         actions.append(self.delete_button)
         panel.append(actions)
-        panel.append(self.control("Guardar", self.save_clicked, primary=True, tooltip="Ctrl + S"))
-        panel.append(self.control("Guardar como…", lambda: self.save_dialog(as_new=True)))
         return panel
 
     def build_workspace(self):
         panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, hexpand=True, css_classes=["skin-panel"])
-        tools = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=8, column_spacing=6, row_spacing=6,
-                            homogeneous=False)
-        self.tool_buttons = {}
-        group = None
-        for key, name, shortcut in TOOLS:
-            button = Gtk.ToggleButton(label=name, group=group, tooltip_text=f"{name} ({shortcut})", css_classes=["skin-tool"])
-            group = group or button
-            button.connect("toggled", lambda b, k=key: b.get_active() and self.set_tool(k))
-            self.tool_buttons[key] = button
-            tools.append(button)
-        self.tool_buttons["pencil"].set_active(True)
-        self.mirror_button = Gtk.ToggleButton(label="Simetría", tooltip_text="Pinta también el lado opuesto del cuerpo (M)", css_classes=["skin-tool"])
-        self.mirror_button.connect("toggled", lambda b: setattr(self, "mirror", b.get_active()))
-        tools.append(self.mirror_button)
-        self.undo_button = self.control("Deshacer", self.undo, tooltip="Ctrl + Z")
-        self.redo_button = self.control("Rehacer", self.redo, tooltip="Ctrl + Mayús + Z")
-        for button in (self.undo_button, self.redo_button):
-            button.add_css_class("skin-tool")
-        tools.append(self.undo_button)
-        tools.append(self.redo_button)
-        panel.append(tools)
+        top = Gtk.Box(spacing=8)
+        seg = Gtk.Box(css_classes=["seg"], valign=Gtk.Align.CENTER)
+        self.view_buttons = {}
+        for key, name in (("3d", "3D"), ("flat", "Plano 64×64")):
+            item = Gtk.Button(label=name, css_classes=["seg-button"])
+            item.connect("clicked", lambda _, k=key: self.show_view(k))
+            seg.append(item)
+            self.view_buttons[key] = item
+        top.append(seg)
+        top.append(Gtk.Box(hexpand=True))
+        self.turn_box = Gtk.Box(spacing=6)
+        self.turn_box.append(self.control("‹", lambda: self.spin(-0.6), tooltip="Girar a la izquierda"))
+        self.turn_box.append(self.control("De frente", self.face_front))
+        self.turn_box.append(self.control("›", lambda: self.spin(0.6), tooltip="Girar a la derecha"))
+        top.append(self.turn_box)
+        panel.append(top)
 
+        self.stage = Gtk.Stack(vexpand=True, hexpand=True)
+        self.preview = Gtk.DrawingArea(content_width=200, content_height=320, hexpand=True, vexpand=True)
+        self.preview.set_draw_func(self.draw_model)
+        self.preview.set_cursor_from_name("grab")
+        self.preview.update_property([Gtk.AccessibleProperty.LABEL], ["Vista 3D de la skin: arrastrá para girarla"])
+        turn = Gtk.GestureDrag.new()
+        turn.connect("drag-begin", lambda *_: setattr(self, "turn_start", (self.yaw, self.pitch)))
+        turn.connect("drag-update", self.turn_update)
+        self.preview.add_controller(turn)
+        self.stage.add_named(self.preview, "3d")
+        flat = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         self.canvas = Gtk.DrawingArea(content_width=256, content_height=256, hexpand=True, vexpand=True,
                                       css_classes=["skin-canvas"])
         self.canvas.set_draw_func(self.draw_canvas)
@@ -224,64 +249,98 @@ class Editor:
         motion.connect("motion", self.on_hover)
         motion.connect("leave", self.on_leave)
         self.canvas.add_controller(motion)
-        panel.append(self.canvas)
+        flat.append(self.canvas)
         self.where = Gtk.Label(xalign=0, css_classes=["muted"])
-        panel.append(self.where)
+        flat.append(self.where)
+        self.stage.add_named(flat, "flat")
+        panel.append(self.stage)
+        self.stage_hint = Gtk.Label(xalign=0, css_classes=["page-sub"])
+        panel.append(self.stage_hint)
 
-        colors = Gtk.Box(spacing=12)
-        self.palette = Swatches(PALETTE, self.set_color)
-        colors.append(self.palette)
-        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, valign=Gtk.Align.START)
+        bar = Gtk.Box(spacing=8, css_classes=["skin-toolbar"], halign=Gtk.Align.END)
+        self.undo_button = self.icon_control("undo", self.undo, "Deshacer (Ctrl + Z)")
+        self.redo_button = self.control("Rehacer", self.redo, tooltip="Ctrl + Mayús + Z")
+        bar.append(self.undo_button)
+        bar.append(self.redo_button)
+        bar.append(self.control("Exportar PNG", lambda: self.choose(True), tooltip="Guardar la skin como imagen"))
+        bar.append(self.control("Guardar", self.save_clicked, tooltip="Ctrl + S"))
+        self.equip_button = self.control("Equipar", self.equip, primary=True, tooltip="Usar esta skin en la instancia elegida")
+        bar.append(self.equip_button)
+        self.official_button = self.control("Cambiar en minecraft.net", lambda: Gtk.show_uri(self.window, MINECRAFT_SKIN_PAGE, Gdk.CURRENT_TIME))
+        bar.append(self.official_button)
+        panel.append(bar)
+        return panel
+
+    def show_view(self, key):
+        self.stage.set_visible_child_name(key)
+        self.turn_box.set_visible(key == "3d")
+        for name, item in self.view_buttons.items():
+            (item.add_css_class if name == key else item.remove_css_class)("seg-active")
+        self.stage_hint.set_text("Arrastrá para girarla · para pintar, usá Plano 64×64" if key == "3d"
+                                 else "Hacé clic o arrastrá sobre la skin para pintar.")
+
+    def build_preview(self):
+        """Right column: tool, color, model and the note about where the skin shows up."""
+        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, width_request=270)
+        tools = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, css_classes=["skin-panel"])
+        tools.append(Gtk.Label(label="HERRAMIENTA", xalign=0, css_classes=["nav-caption-flat"]))
+        grid = Gtk.Box(spacing=6, homogeneous=True)
+        self.tool_buttons = {}
+        group = None
+        icons = {"pencil": "brush", "eraser": "eraser", "picker": "drop", "fill": "image"}
+        for key, name, shortcut in TOOLS:
+            item = Gtk.ToggleButton(group=group, tooltip_text=f"{name} ({shortcut})", css_classes=["skin-tool", "tool-tile"])
+            group = group or item
+            column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, halign=Gtk.Align.CENTER)
+            column.append(Ico(icons[key], 18))
+            column.append(Gtk.Label(label=name))
+            item.set_child(column)
+            item.update_property([Gtk.AccessibleProperty.LABEL], [name])
+            item.connect("toggled", lambda b, k=key: b.get_active() and self.set_tool(k))
+            self.tool_buttons[key] = item
+            grid.append(item)
+        self.tool_buttons["pencil"].set_active(True)
+        tools.append(grid)
+        self.mirror_button = Gtk.ToggleButton(label="Simetría", tooltip_text="Pinta también el lado opuesto del cuerpo (M)", css_classes=["skin-tool"])
+        self.mirror_button.connect("toggled", lambda b: setattr(self, "mirror", b.get_active()))
+        tools.append(self.mirror_button)
+        tools.append(Gtk.Label(label="COLOR", xalign=0, css_classes=["nav-caption-flat"], margin_top=6))
+        self.palette = Swatches(PALETTE, self.set_color, columns=8)
+        tools.append(self.palette)
+        pick = Gtk.Box(spacing=10)
         self.color = Gtk.ColorButton()
         self.color.set_title("Color del pincel")
         self.color.set_tooltip_text("Más colores")
         self.color.set_rgba(self.rgba("#8f6bd9"))
         self.color.connect("color-set", lambda b: self.set_color(self.hex(b.get_rgba()), from_button=True))
-        side.append(self.color)
-        colors.append(side)
-        panel.append(colors)
-        self.recent_row = Swatches([], self.set_color)
+        pick.append(self.color)
+        self.hex_label = Gtk.Label(label="#8F6BD9", xalign=0, css_classes=["mono-meta"])
+        pick.append(self.hex_label)
+        tools.append(pick)
+        self.recent_row = Swatches([], self.set_color, columns=8)
         self.recent_label = Gtk.Label(label="Usados hace poco", xalign=0, css_classes=["muted"])
-        panel.append(self.recent_label)
-        panel.append(self.recent_row)
+        tools.append(self.recent_label)
+        tools.append(self.recent_row)
         self.recent_label.set_visible(False)
         self.recent_row.set_visible(False)
-        return panel
-
-    def build_preview(self):
-        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, css_classes=["skin-panel", "skin-preview"], width_request=240)
-        panel.append(Gtk.Label(label="Vista previa", xalign=0, css_classes=["form-label"]))
-        self.preview = Gtk.DrawingArea(content_width=200, content_height=320, hexpand=True, vexpand=True)
-        self.preview.set_draw_func(self.draw_model)
-        self.preview.set_cursor_from_name("grab")
-        self.preview.update_property([Gtk.AccessibleProperty.LABEL], ["Vista 3D de la skin: arrastrá para girarla"])
-        turn = Gtk.GestureDrag.new()
-        turn.connect("drag-begin", lambda *_: setattr(self, "turn_start", (self.yaw, self.pitch)))
-        turn.connect("drag-update", self.turn_update)
-        self.preview.add_controller(turn)
-        panel.append(self.preview)
-        panel.append(Gtk.Label(label="Arrastrá para girarla", xalign=0.5, css_classes=["muted"]))
-        turns = Gtk.Box(spacing=6, homogeneous=True)
-        turns.append(self.control("‹", lambda: self.spin(-0.6), tooltip="Girar a la izquierda"))
-        turns.append(self.control("De frente", self.face_front))
-        turns.append(self.control("›", lambda: self.spin(0.6), tooltip="Girar a la derecha"))
-        panel.append(turns)
-        model = Gtk.Box(css_classes=["linked"], homogeneous=True)
-        self.classic_button = Gtk.ToggleButton(label="Clásico", tooltip_text="Brazos de 4 píxeles (Steve)")
-        self.slim_button = Gtk.ToggleButton(label="Delgado", group=self.classic_button, tooltip_text="Brazos de 3 píxeles (Alex)")
+        panel.append(tools)
+        model = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, css_classes=["skin-panel"])
+        model.append(Gtk.Label(label="MODELO", xalign=0, css_classes=["nav-caption-flat"]))
+        seg = Gtk.Box(css_classes=["seg"], homogeneous=True)
+        self.classic_button = Gtk.ToggleButton(label="Clásico · 4 px", css_classes=["seg-button"], tooltip_text="Brazos de 4 píxeles (Steve)")
+        self.slim_button = Gtk.ToggleButton(label="Delgado · 3 px", group=self.classic_button, css_classes=["seg-button"], tooltip_text="Brazos de 3 píxeles (Alex)")
         self.classic_button.connect("toggled", lambda b: b.get_active() and self.set_slim(False))
         self.slim_button.connect("toggled", lambda b: b.get_active() and self.set_slim(True))
-        model.append(self.classic_button)
-        model.append(self.slim_button)
+        seg.append(self.classic_button)
+        seg.append(self.slim_button)
+        model.append(seg)
         panel.append(model)
-        self.equip_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, css_classes=["skin-equip"])
-        self.equip_note = Gtk.Label(xalign=0, wrap=True, css_classes=["muted"])
-        self.equip_box.append(self.equip_note)
-        self.equip_button = self.control("Equipar", self.equip, primary=True, tooltip="Usar esta skin en la instancia elegida")
-        self.equip_box.append(self.equip_button)
-        self.official_button = self.control("Cambiar en minecraft.net", lambda: Gtk.show_uri(self.window, MINECRAFT_SKIN_PAGE, Gdk.CURRENT_TIME))
-        self.equip_box.append(self.official_button)
-        panel.append(self.equip_box)
+        note = Gtk.Box(spacing=10, css_classes=["note"])
+        note.append(Ico("info", 16))
+        self.equip_note = Gtk.Label(xalign=0, wrap=True, max_width_chars=34)
+        note.append(self.equip_note)
+        panel.append(note)
+        self.equip_box = note
         return panel
 
     def install_shortcuts(self):
@@ -316,6 +375,7 @@ class Editor:
     def set_color(self, value, from_button=False):
         if not from_button:
             self.color.set_rgba(self.rgba(value))
+        self.hex_label.set_text(self.hex(self.color.get_rgba()).upper())
         if self.tool in ("eraser", "picker"):
             self.pick_tool("pencil")
 
@@ -333,7 +393,7 @@ class Editor:
 
     def set_tool(self, key):
         self.tool = key
-        if not hasattr(self, "canvas"):
+        if not hasattr(self, "status"):
             return  # the first toggle fires while the window is still being built
         self.canvas.set_cursor_from_name({"picker": "copy", "eraser": "not-allowed"}.get(key, "crosshair"))
         hints = {"pencil": "Lápiz: hacé clic o arrastrá sobre la skin.",
@@ -388,6 +448,8 @@ class Editor:
         microsoft = self.app.microsoft_active
         self.equip_button.set_visible(not microsoft)
         self.official_button.set_visible(microsoft)
+        if self.app.profile:
+            self.equip_button.set_label(f"Equipar en {self.app.profile} · offline")
         self.equip_note.set_text(self.equip_text())
 
     def equip_text(self):
@@ -593,8 +655,8 @@ class Editor:
         cr.arc(0, 0, 1, 0, 6.2832)
         cr.restore()
         cr.fill()
-        scale = min(width / 26, height / 36)
-        cr.translate(width / 2, height * 0.46)
+        scale = min(width / 26, height / 40)
+        cr.translate(width / 2, height * 0.48)
         cr.scale(scale, scale)
         cr.set_line_width(0.55 / scale)
         cr.set_line_join(cairo.LINE_JOIN_ROUND)
@@ -637,6 +699,7 @@ class Editor:
             if select and file == select:
                 self.rows.select_row(row)
         self.empty.set_visible(not files)
+        self.count_label.set_text(str(len(files)))
         self.loading = False
 
     def on_row(self, _, row):

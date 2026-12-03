@@ -16,16 +16,15 @@ from gi.repository import GLib, Gdk, GdkPixbuf, Gio, Gtk, Pango
 import errores
 import actualizaciones
 import atajos
-import biblioteca
 import consola
 import historial
+import cuenta_instancia
 import integraciones
+import lanzamiento
 import motor
 import plantillas
-import pantalla_carga
 import estadisticas
 import i18n
-import inicio
 import reparacion
 import respaldos
 import servidor_gestion
@@ -33,8 +32,11 @@ import servidor_local
 import tiempo
 import uso
 import widgets
-from widgets import (resolution_field, instance_art, hero_art, enter, label, button, feature_button,
-                     content_tile, stat_tile, default_cover, HERE)
+from iconos import Ico
+from widgets import (resolution_field, instance_art, label, button, feature_button,
+                     default_cover, HERE)
+from vistas_biblioteca import BibliotecaMixin
+from vistas_instancia import InstanciaMixin
 from vistas_cuentas import CuentasMixin
 from vistas_paginas import PaginasMixin
 from vistas_juegos import JuegosMixin
@@ -53,10 +55,18 @@ from vistas_servidor_extra import ServidorExtraMixin
 from vistas_descargas import DescargasMixin
 from vistas_sesiones import SesionesMixin
 from vistas_actualizar import ActualizarMixin
+from vistas_ajustes import AjustesMixin
+from vistas_busqueda import BusquedaMixin
+from vistas_descubrir import DescubrirMixin
 from vistas_respaldos import RespaldosMixin
 
 
 class Nova(
+    AjustesMixin,
+    BusquedaMixin,
+    DescubrirMixin,
+    BibliotecaMixin,
+    InstanciaMixin,
     PaginasMixin,
     JuegosMixin,
     LanzamientoMixin,
@@ -96,6 +106,7 @@ class Nova(
         self.queue = []
         self.history_view = None
         self.launch_stage = ""
+        self.backup_state = {}
         self.versions = []
         self.microsoft = None
         self.microsoft_active = False
@@ -145,10 +156,11 @@ class Nova(
         self.window.add_css_class("nova-main")
         self.window.set_icon_name("io.nova.launcher")
         keys = Gtk.ShortcutController(scope=Gtk.ShortcutScope.MANAGED)
-        keys.add_shortcut(Gtk.Shortcut.new(
-            Gtk.ShortcutTrigger.parse_string("<Control>f"),
-            Gtk.CallbackAction.new(lambda *_: self.library_query.grab_focus()),
-        ))
+        for combo in ("<Control>f", "<Control>k"):
+            keys.add_shortcut(Gtk.Shortcut.new(
+                Gtk.ShortcutTrigger.parse_string(combo),
+                Gtk.CallbackAction.new(lambda *_: self.focus_search() or True),
+            ))
         keys.add_shortcut(Gtk.Shortcut.new(
             Gtk.ShortcutTrigger.parse_string("<Control>o"),
             Gtk.CallbackAction.new(lambda *_: self.import_files()),
@@ -184,18 +196,31 @@ class Nova(
         self.nova_account = nova_cuenta.load()
         titlebar = Gtk.HeaderBar(decoration_layout=":minimize,maximize,close")
         titlebar.add_css_class("nova-titlebar")
-        self.library_query = Gtk.SearchEntry(placeholder_text="Buscar instancias", width_chars=34,
-                                             max_width_chars=34, css_classes=["top-search"])
-        titlebar.set_title_widget(self.library_query)
-        identity = Gtk.Box(spacing=8)
-        logo = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(HERE / "nova-logo.svg"), 24, 24, True)
+        self.library_query = Gtk.SearchEntry(placeholder_text="Buscar instancias, mods y ajustes", width_chars=40,
+                                             max_width_chars=40, css_classes=["top-search"])
+        search = Gtk.Overlay(css_classes=["search-box"], child=self.library_query, valign=Gtk.Align.CENTER)
+        shortcut_hint = label("Ctrl K", "kbd")
+        shortcut_hint.set_halign(Gtk.Align.END)
+        shortcut_hint.set_valign(Gtk.Align.CENTER)
+        shortcut_hint.set_margin_end(10)
+        shortcut_hint.set_can_target(False)
+        search.add_overlay(shortcut_hint)
+        self.library_query.connect("changed", lambda e: shortcut_hint.set_visible(not e.get_text()))
+        titlebar.set_title_widget(search)
+        identity = Gtk.Box(spacing=10, css_classes=["brand-box"])
+        logo = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(HERE / "nova-logo.svg"), 26, 26, True)
         identity.append(Gtk.Image.new_from_pixbuf(logo))
         identity.append(label("Nova Launcher", "brand"))
         titlebar.pack_start(identity)
-        switch = Gtk.Box(margin_start=3, margin_end=3, margin_top=3, margin_bottom=3)
+        switch = Gtk.Box()
         self.game_switch = {}
         for key, name in (("minecraft", "Minecraft"), ("roblox", "Roblox")):
-            tab = button(name, lambda k=key: self.switch_game(k), "seg-button")
+            tab = button("", lambda k=key: self.switch_game(k), "seg-button")
+            row = Gtk.Box(spacing=7)
+            row.append(Gtk.Box(css_classes=["game-dot", "dot-" + key], valign=Gtk.Align.CENTER))
+            row.append(label(name))
+            tab.set_child(row)
+            tab.update_property([Gtk.AccessibleProperty.LABEL], [name])
             self.game_switch[key] = tab
             switch.append(tab)
         self.switch_pill = Gtk.Box(css_classes=["seg-pill"], halign=Gtk.Align.START, valign=Gtk.Align.CENTER,
@@ -207,7 +232,7 @@ class Nova(
         self.switch_box = pill_frame
         self.pill_now = None
         titlebar.pack_start(pill_frame)
-        self.accounts = Gtk.MenuButton(css_classes=["account-switcher"])
+        self.accounts = Gtk.MenuButton(css_classes=["account-switcher"], valign=Gtk.Align.CENTER)
         titlebar.pack_end(self.accounts)
         self.window.set_titlebar(titlebar)
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -222,82 +247,80 @@ class Nova(
         shell = Gtk.Box(vexpand=True)
         outer.append(shell)
         sidebar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, css_classes=["sidebar"])
-        nav_scroll = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER,
-                                        propagate_natural_width=True)
-        nav = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        nav = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, vexpand=True)
         self.nav_box = nav
-        nav_scroll.set_child(nav)
-        sidebar.append(nav_scroll)
+        sidebar.append(nav)
         self.nav_items = []
 
-        def add(box, title, icon, action, active=False):
+        def add(title, icon, action, active=False):
             item = self.nav_button(title, icon, action, active=active)
             self.nav_items.append(item)
-            box.append(item)
+            nav.append(item)
+            return item.badge
 
-        nav.append(label(i18n.tr("BIBLIOTECA"), "nav-caption"))
-        add(nav, "Instancias", "view-grid-symbolic",
-            lambda: (self.leave_page(), scroll.get_vadjustment().set_value(0)), True)
-        add(nav, "Novedades", "package-x-generic-symbolic", self.show_news)
-        nav.append(label(i18n.tr("DESCUBRIR"), "nav-caption"))
-        add(nav, "Explorar", "system-search-symbolic", self.browse)
-        add(nav, "CurseForge", "system-search-symbolic", self.show_curseforge)
-        add(nav, "Modpacks", "package-x-generic-symbolic", self.browse_packs)
-        add(nav, "Importar", "document-open-symbolic", lambda: self.add_instance(import_only=True))
-        nav.append(label(i18n.tr("HERRAMIENTAS"), "nav-caption"))
-        add(nav, "Skins", "applications-graphics-symbolic", self.open_skins)
-        add(nav, "Servidores", "network-server-symbolic", self.open_servers)
-        add(nav, "Mi servidor", "network-server-symbolic", self.show_local_servers)
-        # The rarely used pages hide behind one row; it opens by itself when one of them is on screen.
-        self.more_revealer = Gtk.Revealer(transition_type=Gtk.StackTransitionType.SLIDE_DOWN, transition_duration=widgets.ms(240))
-        more = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
-        self.more_items = []
-        for title, icon, action in (("Respaldos", "document-open-symbolic", self.show_backups),
-                                    ("Sesiones", "media-playback-start-symbolic", self.show_sessions),
-                                    ("Descargas", "folder-download-symbolic", self.show_downloads),
-                                    ("Almacenamiento", "drive-harddisk-symbolic", self.show_storage),
-                                    ("Estadísticas", "applications-graphics-symbolic", self.show_statistics)):
-            add(more, title, icon, action)
-            self.more_items.append(self.nav_items[-1])
-        self.more_revealer.set_child(more)
-        self.more_toggle = button("", lambda: self.more_revealer.set_reveal_child(not self.more_revealer.get_reveal_child()),
-                                  "nav-button")
-        toggle_row = Gtk.Box(spacing=10)
-        toggle_row.append(Gtk.Image.new_from_icon_name("view-more-symbolic"))
-        toggle_row.append(label(i18n.tr("Más")))
-        self.more_toggle.set_child(toggle_row)
-        self.more_toggle.update_property([Gtk.AccessibleProperty.LABEL], [i18n.tr("Más herramientas")])
-        nav.append(self.more_toggle)
-        nav.append(self.more_revealer)
+        def caption(text):
+            nav.append(label(i18n.tr(text), "nav-caption"))
+
+        # Nueve filas, siempre a la vista: Biblioteca, Descubrir y Skins; Multijugador; Cuidado.
+        self.library_badge = add("Biblioteca", "grid", lambda: (self.leave_page(), scroll.get_vadjustment().set_value(0)), True)
+        add("Descubrir", "compass", self.browse)
+        add("Skins", "shirt", self.open_skins)
+        caption("MULTIJUGADOR")
+        add("Servidores", "globe", self.open_servers)
+        self.server_badge = add("Mi servidor", "server", self.show_local_servers)
+        caption("CUIDADO")
+        self.health_badge = add("Salud", "pulse", lambda: self.show_health(self.health_target()))
+        self.health_badge.add_css_class("alert")
+        add("Respaldos", "shield", self.show_backups)
+        add("Descargas", "download", self.show_downloads)
+        add("Estadísticas", "chart", self.show_statistics)
+        # Lado Roblox: el lateral cambia de filas en vez de desaparecer, así el panel no salta de lugar.
+        self.roblox_nav = nav = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, vexpand=True, visible=False)
+        sidebar.append(nav)
+        add("Inicio", "home", lambda: self.roblox_section("top-trending"))
+        add("Explorar", "compass", lambda: (self.leave_page(), self.library_query.grab_focus()))
+        add("Favoritos", "star", lambda: self.roblox_section("favs"))
+        add("Amigos", "users", lambda: self.roblox_section(None))
+        caption("CUIDADO")
+        add("Descargas", "download", self.show_downloads)
+        add("Estadísticas", "chart", self.show_statistics)
+        nav = self.nav_box
         # One card: version and update state on the left, settings gear on the right.
         self.release_card = Gtk.Box(spacing=4, css_classes=["me-card"])
         info = Gtk.Box(spacing=10)
         logo_tile = Gtk.Box(css_classes=["me-logo"], halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
         logo_tile.append(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(
-            str(HERE / "nova-logo.svg"), 20, 20, True)))
+            str(HERE / "nova-logo.svg"), 22, 22, True)))
         logo_tile.get_first_child().set_hexpand(True)
         info.append(logo_tile)
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
         texts.append(label(f"Nova {actualizaciones.VERSION}", "me-title"))
+        note_row = Gtk.Box(spacing=4)
         self.release_note = label("Al día", "me-note")
-        texts.append(self.release_note)
+        note_row.append(self.release_note)
+        note_row.append(label("·", "me-note"))
+        news = Gtk.Button(label="Novedades", css_classes=["me-link"], valign=Gtk.Align.CENTER)
+        news.connect("clicked", lambda _: self.show_news())
+        note_row.append(news)
+        texts.append(note_row)
         info.append(texts)
-        self.release_button = button("", self.release_details, "me-main")
-        self.release_button.set_child(info)
-        self.release_button.set_hexpand(True)
-        self.release_button.update_property([Gtk.AccessibleProperty.LABEL], ["Versión de Nova y actualizaciones"])
-        self.release_card.append(self.release_button)
-        gear = button("", self.global_settings, "me-gear")
-        gear.set_child(Gtk.Image.new_from_icon_name("emblem-system-symbolic"))
-        gear.set_tooltip_text("Ajustes")
+        info.set_hexpand(True)
+        tap = Gtk.GestureClick()
+        tap.connect("released", lambda *_: self.release_details())
+        info.add_controller(tap)
+        self.release_card.append(info)
+        gear = Gtk.Button(css_classes=["me-gear"], tooltip_text="Ajustes", valign=Gtk.Align.CENTER)
+        gear.set_child(Ico("gear", 18))
+        gear.connect("clicked", lambda _: self.global_settings())
         gear.update_property([Gtk.AccessibleProperty.LABEL], ["Ajustes"])
-        gear.set_valign(Gtk.Align.CENTER)
         self.release_card.append(gear)
-        footer = self.release_card
-        sidebar.append(footer)
+        sidebar.append(self.release_card)
         self.sidebar = sidebar
         sidebar.set_hexpand(False)  # the footer card expands; the sidebar must not
-        shell.append(sidebar)
+        # 224 px fijos: sin este marco, el ancho natural de las filas ensancha el lateral
+        shell.append(Gtk.ScrolledWindow(child=sidebar, hscrollbar_policy=Gtk.PolicyType.NEVER,
+                                        vscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_width=True,
+                                        min_content_width=224, max_content_width=224, hexpand=False))
         scroll = Gtk.ScrolledWindow(hexpand=True, vexpand=True)
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         panel = Gtk.Box(hexpand=True, css_classes=["content-panel"])
@@ -307,82 +330,51 @@ class Nova(
         main = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
         main.add_css_class("main")
         scroll.set_child(main)
-        library_header = Gtk.Box(spacing=10)
-        title_group = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True)
-        title_group.append(label("Mis instancias", "heading"))
-        self.library_count = label("", "muted")
-        title_group.append(self.library_count)
-        library_header.append(title_group)
-        library_header.append(self.header_button("Importar", "document-open-symbolic",
-                                                 lambda: self.add_instance(import_only=True)))
-        library_header.append(self.header_button("Nueva instancia", "list-add-symbolic",
-                                                 self.add_instance, "primary"))
-        main.append(library_header)
-        self.home_cards = {}
-        home = Gtk.Box(spacing=0, homogeneous=False, css_classes=["home-strip"])
-        for key, action in (("last", lambda: self.select(self.last_played) if self.last_played else None),
-                            ("downloads", self.show_downloads),
-                            ("account", lambda: self.accounts.popup()),
-                            ("nova", self.release_details)):
-            card = Gtk.Button(css_classes=["home-card"])
-            inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-            title = label("", "home-title")
-            text = label("", "home-text")
-            text.set_ellipsize(Pango.EllipsizeMode.END)
-            inner.append(title)
-            inner.append(text)
-            card.set_child(inner)
-            card.set_hexpand(True)
-            card.connect("clicked", lambda _, run=action: run())
-            home.append(card)
-            self.home_cards[key] = (card, title, text)
-        self.last_played = None
-        main.append(home)
-        self.details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        main.append(self.details)
-        self.library_filter = Gtk.ComboBoxText()
-        for key, title in (("all", "Todas"), ("favorites", "Favoritas"), ("recent", "Jugadas recientemente")):
-            self.library_filter.append(key, title)
-        self.library_filter.set_active_id("all")
-        section = Gtk.Box(spacing=10)
-        section.append(label("Tus instancias", "section-title"))
-        section.append(Gtk.Box(hexpand=True))
-        section.append(self.library_filter)
-        main.append(section)
-        self.cards = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=4,
-                                 min_children_per_line=2, homogeneous=True, column_spacing=14, row_spacing=14)
-        main.append(self.cards)
-        self.compact = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
-        main.append(self.compact)
-        self.instance_rows = {}
-        self.expanded_folder = None
-        self.library_layout = None
-        self.status = label("Listo", "muted")
-        self.status.set_wrap(True)
-        self.status.set_hexpand(True)
-        statusbar = Gtk.Box(spacing=10, css_classes=["statusbar"])
+        library_header, hero_box, section = self.build_library(main)
+        # Dock de actividad (40 px): lo que pasa ahora, descargas y el último respaldo. Reemplaza la barra de estado.
+        self.status = label("Listo", "dock-text")
+        self.status.set_ellipsize(Pango.EllipsizeMode.END)
+        self.dock_undo = button("Deshacer", self.undo_settings, "dock-link")
+        self.dock_undo.set_visible(False)
+        self.dock_pulse = Gtk.Box(css_classes=["dock-pulse", "pulse-ok"], valign=Gtk.Align.CENTER)
+        statusbar = Gtk.Box(spacing=14, css_classes=["statusbar"])
+        statusbar.append(self.dock_pulse)
         statusbar.append(self.status)
-        self.queue_label = label("", "muted")
+        statusbar.append(self.dock_undo)
+        self.dock_step = label("", "dock-text")
+        self.dock_step.set_visible(False)
+        statusbar.append(self.dock_step)
+        self.dock_progress = Gtk.ProgressBar(css_classes=["dock-bar"], valign=Gtk.Align.CENTER, visible=False)
+        statusbar.append(self.dock_progress)
+        statusbar.append(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL, css_classes=["dock-sep"]))
+        self.dock_downloads = label("Sin descargas en curso", "dock-text")
+        statusbar.append(self.dock_downloads)
+        self.queue_label = label("", "dock-text")
         statusbar.append(self.queue_label)
         self.failure_log = button("Ver registro", lambda: consola.open_console(self.window, self.failed_log),
-                                  "quiet-button")
+                                  "dock-link")
         self.failure_log.set_visible(False)
         statusbar.append(self.failure_log)
-        self.failure_fix = button("Corregir", self.fix_failure, "quiet-button")
+        self.failure_fix = button("Corregir", self.fix_failure, "dock-link")
         self.failure_fix.set_visible(False)
         self.failure_action = None
         statusbar.append(self.failure_fix)
+        statusbar.append(Gtk.Box(hexpand=True))
+        self.dock_backup = label("", "dock-text")
+        statusbar.append(self.dock_backup)
+        self.dock = statusbar
         outer.append(statusbar)
         self.library_query.connect("search-changed", lambda _: self.refresh())
-        self.library_filter.connect("changed", lambda _: self.refresh())
+        self.setup_search()
         self.update_accounts()
         if widgets.motion_enabled():
             widgets.intro_delay[0] = widgets.ms(1750)
             GLib.timeout_add(widgets.ms(3200), lambda: (widgets.intro_delay.__setitem__(0, 0), False)[1])
         self.refresh()
+        self.scan_health()
         self.apply_theme()
         self.setup_games()
-        self.play_intro(frame, nav, [library_header, home, section])
+        self.play_intro(frame, nav, [library_header, hero_box, section])
         self.window.present()
         servidor_local.adopt_all()
         servidor_local.STOP_HOOKS.append(lambda sid: threading.Thread(target=servidor_gestion.on_stopped, args=(sid,), daemon=True).start())
@@ -466,29 +458,6 @@ class Nova(
 
 
 
-    def update_home(self):
-        if not getattr(self, "home_cards", None):
-            return
-        names = {folder.name: data["name"] for folder, data in self.instances.items()}
-        recent = self.library.get("recent", {})
-        account = (("microsoft", self.microsoft[1]["name"]) if self.microsoft_active and self.microsoft
-                   else ("offline", self.profile) if self.profile else None)
-        release = getattr(self, "available_release", None)
-        cards = inicio.summary(recent=recent, names=names, now=time.time(),
-                               downloading=self.cancel_download is not None, queued=len(self.queue),
-                               account=account, update=release[0] if release else None)
-        self.last_played = None
-        for item in cards:
-            card, title, text = self.home_cards[item["key"]]
-            title.set_text(i18n.tr(item["title"]))
-            text.set_text(item["text"])
-            card.update_property([Gtk.AccessibleProperty.LABEL], [f"{item['title']}: {item['text']}"])
-        stamped = [(when, key) for key, when in recent.items()
-                   if key in names and isinstance(when, (int, float)) and not isinstance(when, bool)]
-        if stamped:
-            newest = max(stamped)[1]
-            self.last_played = next((f for f in self.instances if f.name == newest), None)
-
     def apply_speed(self):
         """Animation speed from Ajustes: soft, medium or fast. The CSS durations are rewritten, the code ones use widgets.ms()."""
         key = self.preferences.get("animations")
@@ -502,12 +471,14 @@ class Nova(
             self.speed_applied = True
         if hasattr(self, "page_stack"):
             self.page_stack.set_transition_duration(widgets.ms(200))
-            self.more_revealer.set_transition_duration(widgets.ms(240))
-            for _tile, _arrow, reveal in self.instance_rows.values():
-                reveal.set_transition_duration(widgets.ms(180))
 
     def apply_theme(self):
-        light = self.preferences.get("theme") == "light"
+        theme = self.preferences.get("theme")
+        if not hasattr(self, "system_light"):  # leído antes de tocar prefer-dark, y vigilado por si el escritorio cambia
+            settings = Gtk.Settings.get_default()
+            self.system_light = settings.get_property("gtk-interface-color-scheme") == Gtk.InterfaceColorScheme.LIGHT \
+                if hasattr(Gtk, "InterfaceColorScheme") else False
+        light = theme == "light" or (theme == "system" and self.system_light)
         Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", not light)
         if light and not self.light_active:
             Gtk.StyleContext.add_provider_for_display(
@@ -530,27 +501,25 @@ class Nova(
     @staticmethod
     def nav_button(title, icon, action, active=False):
         control = button("", action, "nav-button")
-        row = Gtk.Box(spacing=10)
-        bundled = HERE / "icons" / f"{icon}.svg"
-        icon_widget = Gtk.Image.new_from_file(str(bundled)) if bundled.is_file() else Gtk.Image.new_from_icon_name(icon)
-        icon_widget.set_pixel_size(16)
-        row.append(icon_widget)
+        row = Gtk.Box(spacing=12)
+        row.append(Ico(icon, 18))
         row.append(label(i18n.tr(title)))
+        badge = label("", "nav-badge")
+        badge.set_hexpand(True)
+        badge.set_xalign(1)
+        badge.set_visible(False)
+        row.append(badge)
         control.set_child(row)
+        control.badge = badge
         control.update_property([Gtk.AccessibleProperty.LABEL], [i18n.tr(title)])
         if active:
             control.add_css_class("nav-active")
         return control
 
-
-
-
-
-
-
-
-
-
+    def health_target(self):
+        """La instancia con más avisos de Salud; sin avisos, la elegida."""
+        worst = max(self.health, key=self.health.get, default=None) if self.health else None
+        return worst or self.selected
 
     def form(self, title, field, value, submit, memory=None):
         dialog = Gtk.Dialog(title=title, transient_for=self.window, modal=True)
@@ -945,474 +914,6 @@ class Nova(
             raise ValueError("La ruta de Java debe apuntar a un ejecutable.")
         return str(path)
 
-    def global_settings(self):
-        dialog = Gtk.Dialog(title="Ajustes de Nova", transient_for=self.window, modal=True,
-                            default_width=540, default_height=580)
-        dialog.add_button("Cancelar", Gtk.ResponseType.CANCEL)
-        dialog.add_button("Guardar", Gtk.ResponseType.OK).add_css_class("primary")
-        scroll = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
-        dialog.get_content_area().append(scroll)
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
-                      css_classes=["menu", "preferences"])
-        scroll.set_child(box)
-
-        def section(title):
-            heading = label(title, "form-section")
-            heading.set_margin_top(10)
-            box.append(heading)
-            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["form-card"])
-            box.append(card)
-            return card
-
-        def field(card, title, control, hint=None, width=None):
-            line = Gtk.Box(spacing=18, css_classes=["form-row"])
-            text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True, valign=Gtk.Align.CENTER)
-            text.append(label(title, "form-label"))
-            if hint:
-                note = label(hint, "opt-hint")
-                note.set_wrap(True)
-                note.set_max_width_chars(46)
-                text.append(note)
-            line.append(text)
-            if width:
-                control.set_size_request(width, -1)
-            control.set_halign(Gtk.Align.END)
-            control.set_valign(Gtk.Align.CENTER)
-            line.append(control)
-            card.append(line)
-            return control
-
-        minecraft = section("Minecraft")
-        java = field(minecraft, "Ejecutable de Java", Gtk.Entry(text=self.preferences["java"],
-                     placeholder_text="Java administrado por Nova"), width=260)
-        picker = java_picker(java, lambda: motor.VERSION)
-        picker_row = Gtk.Box(css_classes=["form-row"])
-        picker_row.append(picker)
-        minecraft.append(picker_row)
-        memory = Gtk.SpinButton.new_with_range(2, 32, 1)
-        memory.set_value(self.preferences["memory"])
-        field(minecraft, "Memoria para nuevas instancias", memory, "En GB.")
-        resolution = field(minecraft, "Tamaño de ventana", resolution_field(self.preferences["resolution"],
-                           "Elegido por Minecraft"), "Se usa en las instancias nuevas.")
-        behavior = Gtk.ComboBoxText()
-        behavior.append("keep", "Mantener Nova abierto")
-        behavior.append("minimize", "Minimizar Nova hasta que se cierre Minecraft")
-        behavior.append("close", "Cerrar Nova")
-        if not behavior.set_active_id(self.preferences["launch_behavior"]):
-            behavior.set_active_id("keep")
-        field(minecraft, "Al iniciar Minecraft", behavior, "El registro se guarda aunque cierres Nova.")
-        toggles = {}
-
-        def switches(card, items):
-            for key, title, hint in items:
-                control = Gtk.Switch(active=bool(self.preferences.get(key)))
-                control.update_property([Gtk.AccessibleProperty.LABEL], [title])
-                toggles[key] = control
-                field(card, title, control, hint)
-
-        library = section("Biblioteca y diagnóstico")
-        switches(library, (
-            ("compact", "Lista compacta", "Usarla incluso con pocas instancias."),
-            ("alphabetical", "Ordenar por nombre", "Si no, se muestran en el orden de creación."),
-            ("console", "Abrir la consola al iniciar", "Útil para depurar mods."),
-            ("launch_screen", "Pantalla de inicio al jugar", "Muestra el avance (preparar, archivos, Java, en juego) mientras Minecraft se abre."),
-            ("beta", "Versiones beta de Nova", "Pruebas anticipadas, pueden tener errores."),
-            ("usage", "Contar esta instalación", "Envía una vez al día un número al azar, la versión y el sistema. Nada más."),
-        ))
-        backups = section("Respaldos")
-        backup_days = Gtk.SpinButton.new_with_range(0, 90, 1)
-        backup_days.set_value(self.preferences.get("auto_backup_days", 0))
-        field(backups, "Copia automática cada cuántos días", backup_days,
-              "0 la apaga. Se hace al abrir Nova para las instancias sin respaldo reciente y no borra respaldos viejos.")
-        look = section("Idioma y apariencia")
-        language = Gtk.ComboBoxText()
-        for code in i18n.available():
-            language.append(code, {"es": "Español", "en": "English"}.get(code, code))
-        language.set_active_id(self.preferences.get("language", "es"))
-        field(look, "Idioma", language, "Se aplica al reiniciar Nova. Los textos sin traducción siguen en español.")
-        theme = Gtk.ComboBoxText()
-        theme.append("dark", "Oscuro")
-        theme.append("light", "Claro")
-        theme.set_active_id(self.preferences.get("theme", "dark") if self.preferences.get("theme") in ("dark", "light")
-                            else "dark")
-        field(look, "Apariencia", theme)
-        animations = Gtk.ComboBoxText()
-        for key, title in (("soft", "Lentas y suaves"), ("medium", "Normales"), ("fast", "Rápidas"), ("off", "Apagadas")):
-            animations.append(key, title)
-        animations.set_active_id(self.preferences.get("animations") if self.preferences.get("animations") in widgets.SPEEDS
-                                 else "medium")
-        field(look, "Animaciones", animations, "Lentas: más fluidas. Rápidas: casi instantáneas. Apagadas: sin movimiento. Si tu sistema tiene las animaciones apagadas, no se nota ningún cambio.")
-        updates = section("Actualizaciones")
-        repo = field(updates, "Repositorio público de GitHub", Gtk.Entry(
-            text=self.preferences.get("release_repo", self.release_repo), placeholder_text="usuario/repositorio"), width=260)
-        switches(updates, (("auto_update", "Actualizar Nova en segundo plano",
-                            "Descarga y verifica (SHA-256) las versiones nuevas mientras usás Nova. Instalarlas es un clic: no instala nada solo."),))
-        help_card = section("Ayuda")
-        field(help_card, "Reporte de errores", button("Copiar", lambda: (
-            dialog.get_clipboard().set(errores.report()),
-            self.status.set_text("Reporte copiado. Pegalo en la página de reportes de GitHub."))),
-            "Copia los datos útiles para pegarlos en la página de reportes.")
-        field(help_card, "Página de reportes", button("Abrir", lambda: Gio.AppInfo.launch_default_for_uri(errores.ISSUES_URL, None)))
-        error = label("", "form-error")
-        error.set_wrap(True)
-        box.append(error)
-
-        def respond(_, response):
-            if response == Gtk.ResponseType.OK:
-                try:
-                    settings = {**self.preferences, "java": self.java_path(java.get_text()),
-                                "memory": memory.get_value_as_int(), "resolution": resolution.get_active_id(),
-                                "release_repo": actualizaciones.repository(repo.get_text()),
-                                "launch_behavior": behavior.get_active_id(),
-                                "auto_backup_days": backup_days.get_value_as_int(),
-                                "theme": theme.get_active_id(),
-                                "animations": animations.get_active_id() or "medium",
-                                "language": language.get_active_id() or "es",
-                                **{key: control.get_active() for key, control in toggles.items()}}
-                    motor.save(motor.ROOT / "settings.json", settings)
-                    self.preferences = settings
-                    if not settings["usage"]:
-                        uso.forget()
-                    self.apply_theme()
-                    self.apply_speed()
-                    self.refresh()
-                    self.check_release()
-                except (OSError, ValueError) as exc:
-                    error.set_text(str(exc))
-                    return
-            dialog.destroy()
-
-        dialog.connect("response", respond)
-        self.show_page(dialog)
-
-
-
-
-
-
-    def refresh(self):
-        self.instances = {
-            config.parent: {**motor.DEFAULTS, **motor.read(config, {})}
-            for config in sorted((motor.ROOT / "instances").glob("*/instance.json"))
-        }
-        favorites = self.library.get("favorites", [])
-        recent = self.library.get("recent", {})
-        mode = self.library_filter.get_active_id()
-        query = self.library_query.get_text().strip().casefold()
-        visible = {folder: entry for folder, entry in self.instances.items()
-                   if query in entry["name"].casefold()
-                   and (mode != "favorites" or folder.name in favorites)
-                   and (mode != "recent" or folder.name in recent)}
-        if mode == "recent":
-            visible = dict(sorted(visible.items(), key=lambda item: recent[item[0].name], reverse=True))
-        elif self.preferences["alphabetical"]:
-            visible = dict(sorted(visible.items(), key=lambda item: item[1]["name"].casefold()))
-        self.visible_instances = visible
-        count = len(visible)
-        played = tiempo.total(self.library)
-        self.library_count.set_text(i18n.tr("1 instancia" if count == 1 else f"{count} instancias")
-                                    + (i18n.tr(f" · {tiempo.short(played)} jugadas") if played else ""))
-        if self.selected not in visible:
-            self.selected = next((folder for folder in visible
-                                  if folder.name == self.library.get("selected")), next(iter(visible), None))
-        compact = bool(self.visible_instances) and (len(self.visible_instances) > 12
-                                         or (self.preferences["compact"] and len(self.visible_instances) > 3))
-        layout = (compact, tuple((folder, instance["name"], instance["version"], instance["loader"],
-                                  instance["artwork"], instance.get("cover"))
-                                 for folder, instance in self.visible_instances.items()))
-        if layout != self.library_layout:
-            for container in (self.cards, self.compact):
-                while child := container.get_first_child():
-                    container.remove(child)
-            self.instance_rows.clear()
-            self.expanded_folder = None
-            self.library_layout = layout
-            self.cards.set_visible(bool(self.visible_instances) and not compact)
-            self.details.set_visible(not compact)
-            self.compact.set_visible(compact)
-            if compact:
-                for folder, instance in self.visible_instances.items():
-                    self.add_compact_instance(folder, instance)
-            else:
-                self.render_cards()
-        if compact:
-            already_open = self.expanded_folder == self.selected
-            self.expand_instance(self.selected, animate=False)
-            if already_open:
-                self.render_details(self.instance_rows[self.selected][2].get_child())
-            for key, (_, _, reveal) in self.instance_rows.items():
-                if key != self.selected:
-                    reveal.set_child(None)
-        else:
-            for child, folder in zip(self.cards, self.visible_instances):
-                tile = child.get_child()
-                if folder == self.selected:
-                    tile.add_css_class("selected")
-                else:
-                    tile.remove_css_class("selected")
-            self.render_details(self.details)
-        self.update_home()
-
-    def render_cards(self):
-        for index, (folder, instance) in enumerate(self.visible_instances.items()):
-            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-            artwork = instance_art(instance, -1, 104)
-            card.append(artwork)
-            title = label(instance["name"], "card-label")
-            title.set_ellipsize(Pango.EllipsizeMode.END)
-            card.append(title)
-            played = tiempo.of(self.library, folder.name)
-            meta = f"{instance['version']} · {'Pomme' if instance.get('client') == 'pomme' else motor.LOADERS[instance['loader']]}"
-            card.append(label(meta + (f" · {tiempo.short(played)}" if played else ""), "card-meta"))
-            tile = button("", lambda selected=folder: self.select(selected), "card")
-            tile.set_child(card)
-            tile.update_property([Gtk.AccessibleProperty.LABEL], [instance["name"]])
-            if folder == self.selected:
-                tile.add_css_class("selected")
-            if not self.library_query.get_text().strip():  # typing in the search must not replay the entrance
-                enter(tile, min(index, 12) * 45)  # stagger: decorative, never blocks clicks
-            self.cards.append(tile)
-        create = button("", self.add_instance, "card-new")
-        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, halign=Gtk.Align.CENTER,
-                          valign=Gtk.Align.CENTER)
-        content.append(Gtk.Image.new_from_icon_name("list-add-symbolic"))
-        content.append(label("Nueva instancia"))
-        create.set_child(content)
-        create.update_property([Gtk.AccessibleProperty.LABEL], ["Nueva instancia"])
-        if not self.library_query.get_text().strip():
-            enter(create, min(len(self.visible_instances), 12) * 45)
-        self.cards.append(create)
-
-    def add_compact_instance(self, folder, instance):
-        row = Gtk.Box(spacing=10)
-        artwork = instance_art(instance, 48, 34)
-        row.append(artwork)
-        name = label(instance["name"], "compact-name")
-        name.set_hexpand(True)
-        name.set_ellipsize(Pango.EllipsizeMode.END)
-        row.append(name)
-        row.append(label(f"{instance['version']} · {'Pomme' if instance.get('client') == 'pomme' else motor.LOADERS[instance['loader']]}", "muted"))
-        arrow = Gtk.Image.new_from_icon_name("pan-end-symbolic")
-        row.append(arrow)
-        tile = button("", lambda: self.select(folder), "compact-instance")
-        tile.set_child(row)
-        tile.update_property([Gtk.AccessibleProperty.LABEL], [instance["name"]])
-        reveal = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN,
-                             transition_duration=widgets.ms(180))
-        item = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        item.append(tile)
-        item.append(reveal)
-        self.compact.append(item)
-        self.instance_rows[folder] = tile, arrow, reveal
-
-        def release_details(widget, _):
-            if not widget.get_child_revealed() and not widget.get_reveal_child():
-                widget.set_child(None)
-
-        reveal.connect("notify::child-revealed", release_details)
-
-    def expand_instance(self, folder, *, animate=True):
-        if self.expanded_folder == folder:
-            return
-        animate = animate and Gtk.Settings.get_default().get_property("gtk-enable-animations")
-        previous = self.expanded_folder
-        self.expanded_folder = folder
-        if previous is not None:
-            tile, arrow, reveal = self.instance_rows[previous]
-            tile.remove_css_class("selected")
-            arrow.set_from_icon_name("pan-end-symbolic")
-            tile.update_state([Gtk.AccessibleState.EXPANDED], [0])
-            if reveal.get_child():
-                reveal.get_child().set_sensitive(False)
-            if not animate:
-                reveal.set_transition_duration(0)
-            reveal.set_reveal_child(False)
-            if not animate:
-                reveal.set_transition_duration(widgets.ms(180))
-
-        tile, arrow, reveal = self.instance_rows[folder]
-        tile.add_css_class("selected")
-        arrow.set_from_icon_name("pan-down-symbolic")
-        tile.update_state([Gtk.AccessibleState.EXPANDED], [1])
-        details = reveal.get_child()
-        if details is None:
-            details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16,
-                              css_classes=["details", "inline-details"])
-            self.render_details(details)
-            reveal.set_child(details)
-        details.set_sensitive(True)
-        if not animate:
-            reveal.set_transition_duration(0)
-        reveal.set_reveal_child(True)
-        if not animate:
-            reveal.set_transition_duration(widgets.ms(180))
-
-    def render_details(self, details):
-        details.remove_css_class("empty-state")
-        while child := details.get_first_child():
-            details.remove(child)
-        if self.selected is None:
-            if self.instances:
-                details.append(label("No hay instancias para este filtro.", "subheading"))
-                return
-            details.add_css_class("empty-state")
-            details.append(label("Tu biblioteca está vacía", "subheading"))
-            hint = label("Creá una instancia de Minecraft Java o importá un modpack.", "muted")
-            hint.set_wrap(True)
-            details.append(hint)
-            actions = Gtk.Box(spacing=8)
-            actions.append(button("Crear mi primera instancia", self.add_instance, "primary"))
-            actions.append(button("Importar un modpack", lambda: self.add_instance(import_only=True)))
-            details.append(actions)
-            return
-        instance = self.instances[self.selected]
-        folder = self.selected
-        hero = Gtk.Overlay(css_classes=["hero"])
-        hero.set_overflow(Gtk.Overflow.HIDDEN)
-        hero.set_child(hero_art(instance))
-        hero.add_overlay(Gtk.Box(css_classes=["hero-shade"]))
-        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, valign=Gtk.Align.END,
-                          halign=Gtk.Align.START, css_classes=["hero-content"])
-        hero.add_overlay(content)
-        if folder.name in self.library.get("favorites", []):
-            content.append(Gtk.Label(label="★ Favorita", halign=Gtk.Align.START, css_classes=["chip", "chip-accent"]))
-        name = label(instance["name"], "hero-title")
-        name.set_ellipsize(Pango.EllipsizeMode.END)
-        name.set_tooltip_text(instance["name"])
-        content.append(name)
-        chips = Gtk.Box(spacing=6)
-        loader_name = motor.LOADERS[instance["loader"]]
-        played = tiempo.of(self.library, folder.name)
-        for text, accent in ((instance["version"], True),
-                             ("Pomme · Rust" if instance.get("client") == "pomme"
-                              else f"{loader_name} {instance['loader_version']}".strip(), False),
-                             (f"{instance['memory']} GB", False),
-                             (f"⏱ {tiempo.short(played)}", False)):
-            chips.append(Gtk.Label(label=text, css_classes=["chip", "chip-accent"] if accent else ["chip"]))
-        content.append(chips)
-        actions = Gtk.Box(spacing=8, css_classes=["hero-actions"])
-        play = button("", self.play, "primary")
-        play.add_css_class("play-button")
-        if self.launch_stage:
-            play.add_css_class("launching")
-        play_content = Gtk.Box(spacing=8)
-        play_content.append(Gtk.Image.new_from_icon_name("media-playback-start-symbolic"))
-        self.play_label = label(self.launch_stage or "Jugar")
-        play_content.append(self.play_label)
-        play.set_child(play_content)
-        play.update_property([Gtk.AccessibleProperty.LABEL], ["Jugar"])
-        play.set_sensitive(not self.busy and not self.parallel)
-        actions.append(play)
-        actions.append(button("Editar", self.edit_settings))
-        actions.append(button("Servidores", lambda: self.open_servers(folder)))
-        more = Gtk.MenuButton(icon_name="view-more-symbolic", tooltip_text="Más acciones")
-        more.update_property([Gtk.AccessibleProperty.LABEL], ["Más acciones"])
-        popover = Gtk.Popover()
-        menu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, css_classes=["action-menu"])
-        # The list is long: keep it inside the window and let it scroll instead of running off the screen.
-        scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True,
-                                      max_content_height=420, min_content_width=270)
-        scroller.set_child(menu)
-        popover.set_child(scroller)
-        popover.connect("show", lambda *_: scroller.set_max_content_height(
-            max(220, min(560, self.window.get_height() - 190))))
-        more.set_popover(popover)
-        actions.append(more)
-        content.append(actions)
-        details.append(hero)
-        if getattr(self, "hero_folder", None) != folder:  # typing in the search rebuilds the hero: only animate a new one
-            enter(hero)
-        self.hero_folder = folder
-        if instance.get("client") == "pomme":
-            about = label("Pomme es un cliente aparte: no usa los mods, shaders ni texturas de Java de esta instancia. "
-                          "Se inicia con Jugar y tiene su propio inicio de sesión.", "muted")
-            about.set_wrap(True)
-            details.append(about)
-        else:
-            details.append(label("Contenido", "section-title"))
-            tiles = Gtk.Box(spacing=12, homogeneous=True)
-            for category, title in (("mod", "Mods"), ("shader", "Shaders"), ("resourcepack", "Texturas")):
-                count = len(biblioteca.content_files(folder, category))
-                tile = content_tile(
-                    title, count,
-                    lambda kind=category: biblioteca.open_installed(self, folder, kind),
-                    lambda kind=category: biblioteca.Browser(self, folder, instance, kind),
-                    lambda kind=category: self.import_files(category=kind, folder=folder))
-                tile.set_sensitive(not self.busy)
-                tiles.append(tile)
-            tiles.append(stat_tile("Tiempo jugado", tiempo.short(played)))
-            details.append(tiles)
-        if instance.get("notes"):
-            note = label(instance["notes"], "muted")
-            note.set_wrap(True)
-            details.append(note)
-
-        def group(title):
-            if menu.get_first_child() is not None:
-                menu.append(Gtk.Separator(css_classes=["menu-separator"]))
-            menu.append(label(title, "menu-caption"))
-
-        def add_item(control):
-            child = control.get_child()
-            if isinstance(child, Gtk.Label):  # left-aligned, like a menu
-                child.set_xalign(0)
-                child.set_hexpand(True)
-            menu.append(control)
-
-        def add_action(title, action, style=None):
-            def activate():
-                popover.popdown()
-                action()
-            control = button(title, activate, style)
-            control.set_sensitive(not self.busy)
-            add_item(control)
-
-        favorite = folder.name in self.library.get("favorites", [])
-        group("JUGAR")
-        add_action("Quitar de favoritas" if favorite else "Marcar como favorita",
-                   lambda: self.toggle_favorite(folder))
-        if instance.get("client") == "pomme":
-            add_action("Actualizar o reinstalar Pomme", self.install_pomme)
-        alternate = button("Jugar con otra cuenta", lambda: (popover.popdown(), self.play_parallel(folder)))
-        alternate.set_sensitive(not self.parallel and (not self.busy or
-                                (self.running and self.running[0] == folder)))
-        add_item(alternate)
-        add_action("Jugar con cuenta offline", lambda: self.play(offline=True))
-        group("CONTENIDO")
-        add_action("Salud y mods", lambda: self.show_health(folder))
-        add_action("Contenido instalado", lambda: biblioteca.open_installed(self, folder))
-        add_action("Importar archivos del equipo", lambda: self.import_files(folder=folder))
-        add_action("Mundos", lambda: self.show_worlds(folder))
-        add_action("Java y memoria", lambda: self.show_java(folder, instance))
-        add_action("Ver registro", lambda: self.open_log(folder))
-        add_action("Abrir carpeta", lambda: motor.open_folder(folder))
-        group("INSTANCIA")
-        add_action("Duplicar instancia", lambda: self.copy_instance(folder, "duplicate"))
-        add_action("Crear respaldo", lambda: self.copy_instance(folder, "backup"))
-        add_action("Exportar instancia", lambda: self.export_instance(folder))
-        add_action("Exportar perfil", lambda: self.export_profile(folder))
-        if not Path("/.flatpak-info").exists():  # a sandbox cannot export launchers
-            add_action("Crear atajo en el menú Inicio" if os.name == "nt" else "Crear atajo en el menú", lambda: self.create_shortcut(folder, instance["name"]))
-        add_action("Reparar instalación", lambda: self.repair_instance(folder, instance))
-        if instance["loader"] in ("fabric", "quilt"):
-            full_branding = pantalla_carga.logo_supported(instance)
-            if pantalla_carga.status(folder) == "on":
-                add_action("Quitar pantalla de carga Nova", lambda: integraciones.run(
-                    self, self.window, "Pantalla de carga",
-                    lambda: integraciones.remove_colors(folder),
-                    "Listo: la pantalla de carga vuelve a como estaba antes de Nova."
-                ))
-            else:
-                title = "Pantalla de carga Nova" if full_branding else "Colores Nova en la carga"
-                add_action(title, lambda: integraciones.run(
-                    self, self.window, "Pantalla de carga",
-                    lambda: integraciones.apply_colors(folder, instance),
-                    "Pantalla Nova preparada para el próximo inicio de Minecraft." if full_branding else
-                    "Colores de Nova aplicados. Se ven al iniciar Minecraft."
-                ))
-        menu.append(Gtk.Separator(css_classes=["menu-separator"]))
-        add_action("Eliminar instancia", lambda: self.remove_instance(folder, instance["name"]), "danger")
-
     def save_file(self, title, filename, action):
         picker = Gtk.FileChooserNative(title=title, transient_for=self.window,
                                        action=Gtk.FileChooserAction.SAVE)
@@ -1495,10 +996,7 @@ class Nova(
         self.selected = folder
         self.library["selected"] = folder.name
         self.save_library()
-        if folder in self.instance_rows:
-            self.expand_instance(folder)
-        else:
-            self.refresh()
+        self.refresh()
 
 
 
@@ -1529,13 +1027,16 @@ class Nova(
         if self.instances[self.selected].get("client") == "pomme":
             self.play_pomme()
             return
-        if not self.profile and (offline or not self.microsoft_active):
+        # cuenta de la instancia (Cuentas → Por instancia) o, si no eligió, la predeterminada de Nova
+        use_microsoft, profile = cuenta_instancia.resolve(
+            self.instances[self.selected].get("account", ""), self.profiles, bool(self.microsoft),
+            bool(self.microsoft_active and not offline), self.profile)
+        if not profile and (offline or not use_microsoft):
             self.edit_profile(after_save=lambda: self.play(server, offline=offline))
             self.status.set_text("Elegí el nombre con el que querés jugar.")
             return
         folder = self.selected
-        profile = self.profile
-        microsoft = self.microsoft if self.microsoft_active and not offline else None
+        microsoft = self.microsoft if use_microsoft and not offline else None
         instance = dict(self.instances[folder])
         instance["java"] = instance["java"] or self.preferences["java"]
         if instance.get("resolution", "default") == "default":
@@ -1546,6 +1047,7 @@ class Nova(
         if self.preferences["console"] and behavior != "close":
             self.open_log(folder)
         self.busy = True
+        self.launching_folder = folder
         self.failure_log.set_visible(False)
         self.failure_fix.set_visible(False)
         self.launch_stage = "Preparando…"
@@ -1579,6 +1081,7 @@ class Nova(
 
         def finish(message, failed):
             self.running = None
+            self.launching_folder = None
             self.launch_stage = ""
             if began:
                 seconds = time.monotonic() - began[0]
@@ -1602,11 +1105,14 @@ class Nova(
             self.launch_stage = ("Descargando…" if message.startswith("Descargando") else
                                  "En juego" if message.startswith("Minecraft abierto") else
                                  "Iniciando…" if message.startswith("Iniciando") else "Preparando…")
-            if self.selected == folder:
-                self.play_label.set_text(self.launch_stage)
+            for name in ("play_label", "page_play_label"):  # los botones Jugar de la biblioteca y de la página
+                widget = getattr(self, name, None)
+                if widget is not None and widget.get_mapped():
+                    widget.set_text(self.launch_stage)
 
         def worker():
             def status(message):
+                lanzamiento.check_cancel(self.launch_cancel, message)
                 GLib.idle_add(show_stage, message)
             try:
                 failed = False
@@ -1632,6 +1138,9 @@ class Nova(
                     if cause["action"]:
                         failure_fix.append(cause["action"])
                     message = consola.failure_message(result, cause)
+            except lanzamiento.Cancelled:
+                failed = False
+                message = "Inicio cancelado."
             except Exception as exc:
                 errores.record(exc, "nova.worker")
                 failed = True
