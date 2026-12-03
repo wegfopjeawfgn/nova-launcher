@@ -16,7 +16,6 @@ import motor
 import servidor_gestion
 import servidor_local as sl
 import servidores
-import tiempo
 from iconos import Ico
 from widgets import label, button
 
@@ -104,6 +103,7 @@ class ServidoresMixin:
             self.play(target)
 
         def show_local():
+            from vistas_servidor_extra import duration
             running = sl.running()
             local.set_visible(bool(running))
             while child := local.get_first_child():
@@ -121,7 +121,7 @@ class ServidoresMixin:
                 texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True, valign=Gtk.Align.CENTER)
                 line = Gtk.Box(spacing=8)
                 line.append(label(meta["name"], "section-title"))
-                line.append(Gtk.Label(label="Encendido" + (f" · {tiempo.short(state['uptime'])}" if state["uptime"] else ""),
+                line.append(Gtk.Label(label="Encendido" + (f" · {duration(state['uptime'])}" if state["uptime"] else ""),
                                       css_classes=["chip", "state-ok"]))
                 line.append(Gtk.Label(label=f"Mi servidor · {meta['kind'].capitalize()} {meta['version']}", css_classes=["chip"]))
                 texts.append(line)

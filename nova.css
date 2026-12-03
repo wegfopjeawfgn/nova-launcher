@@ -683,3 +683,9 @@ button.tool-tile label { font-size: 11px; }
 .ping-bar.on.warm { background: @nova_warm; }
 label.warm { color: @nova_warm; }
 label.danger-text { color: @nova_danger; }
+button.danger-outline { background: transparent; border-color: rgba(255, 169, 154, 0.45); color: @nova_danger; }
+button.danger-outline label, button.danger-outline .ico { color: @nova_danger; }
+button.danger-outline:hover { background: rgba(255, 169, 154, 0.1); }
+.mono-meta-strong { font-family: "Noto Sans Mono", "Adwaita Mono", monospace; font-size: 12px; font-weight: 600; color: @nova_text; }
+button.dock-link-inline { background: transparent; border: none; box-shadow: none; padding: 0 2px; min-height: 0; color: @nova_accent_hover; font-size: 12px; font-weight: 600; }
+.address-strip { padding: 10px 16px; }

@@ -14,6 +14,7 @@ import motor
 import servidor_gestion as sg
 import servidor_local as sl
 import tunel_playit as tp
+from vistas_biblioteca import icon_text_button
 from widgets import button, label
 
 STATES = {"stopped": "Apagado", "starting": "Encendiendo…", "running": "Encendido", "stopping": "Apagando…"}
@@ -63,6 +64,7 @@ class ServidorLocalMixin:
     # ------------------------------------------------------------ pantalla principal
     def show_local_servers(self):
         dialog = Gtk.Window(title="Mi servidor", transient_for=self.window, modal=True, default_width=860, default_height=620)
+        dialog.bare = True
         stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, hexpand=True, vexpand=True)
         dialog.set_child(stack)
         cleanups = []
@@ -80,7 +82,7 @@ class ServidorLocalMixin:
                 list_rows.remove(child)
             servers = sl.all_servers()
             if not servers:
-                empty = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, css_classes=["catalog-row"])
+                empty = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, css_classes=["list-row"])
                 empty.append(label("Todavía no tenés servidores", "form-label"))
                 text = label("Creá un servidor para jugar con tus amigos. Corre en tu computadora: mientras esté encendida, "
                              "entran en tu red local o por un túnel.", "muted")
@@ -90,9 +92,9 @@ class ServidorLocalMixin:
             for meta in servers:
                 runner = sl.RUNNERS.get(meta["id"])
                 current = runner.state if runner else "stopped"
-                row = Gtk.Box(spacing=10, css_classes=["catalog-row"])
+                row = Gtk.Box(spacing=10, css_classes=["list-row"])
                 info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True)
-                title = label(meta["name"], "form-label")
+                title = label(meta["name"], "catalog-title")
                 title.set_ellipsize(Pango.EllipsizeMode.END)
                 info.append(title)
                 info.append(label(f"{sl.KINDS[meta['kind']]} · {meta['version']} · puerto {meta['port']} · {meta['memory']} GB", "muted"))
@@ -138,11 +140,11 @@ class ServidorLocalMixin:
             return False
 
         # ---- lista
-        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, css_classes=["menu"])
-        header = Gtk.Box(spacing=10)
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, css_classes=["tab-body"])
+        header = Gtk.Box(spacing=10, valign=Gtk.Align.END)
         titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
-        titles.append(label("Mi servidor", "subheading"))
-        titles.append(label("Servidores de Minecraft Java que corren en este equipo. Gratis y sin cuentas.", "muted"))
+        titles.append(label("Mi servidor", "heading"))
+        titles.append(label("Servidores de Minecraft Java que corren en este equipo. Gratis y sin cuentas.", "page-sub"))
         header.append(titles)
         header.append(button("Importar servidor", lambda: self.import_local_server(dialog, lambda sid: (watch(sid), refresh_list()))))
         header.append(button("Crear servidor", lambda: self.create_local_server(dialog, lambda sid: (watch(sid), refresh_list())), "primary"))
@@ -152,7 +154,7 @@ class ServidorLocalMixin:
         feedback.set_wrap(True)
         page.append(feedback)
         scroll = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
-        list_rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        list_rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["card-box"], valign=Gtk.Align.START)
         scroll.set_child(list_rows)
         page.append(scroll)
         stack.add_named(page, "list")
@@ -363,22 +365,28 @@ class ServidorLocalMixin:
                     runner.listeners.remove(listener)
             subs.clear()
 
-        # ---- cabecera: nombre, estado y acciones en una sola fila
-        top = Gtk.Box(spacing=8)
-        top.append(button("‹ Servidores", back, "quiet-button"))
-        title = label(meta["name"], "subheading")
-        title.set_hexpand(True)
+        # ---- cabecera: migas, nombre con estado y datos, y las acciones
+        crumbs = button("‹ Mi servidor", back, "quiet-button")
+        crumbs.set_halign(Gtk.Align.START)
+        root.append(crumbs)
+        top = Gtk.Box(spacing=10)
+        title = label(meta["name"], "heading")
         title.set_ellipsize(Pango.EllipsizeMode.END)
         top.append(title)
-        state_slot = Gtk.Box()
+        state_slot = Gtk.Box(valign=Gtk.Align.CENTER)
         top.append(state_slot)
+        kind_names = {"paper": "Paper", "vanilla": "Vanilla", "fabric": "Fabric", "forge": "Forge", "neoforge": "NeoForge"}
+        top.append(Gtk.Label(label=f"{kind_names.get(meta['kind'], str(meta['kind']).capitalize())} {meta['version']}",
+                             css_classes=["chip"], valign=Gtk.Align.CENTER))
+        top.append(Gtk.Label(label=f"{meta['memory']} GB", css_classes=["chip"], valign=Gtk.Align.CENTER))
+        top.append(Gtk.Box(hexpand=True))
         message = label("", "muted")
         message.set_wrap(True)
         message.set_visible(False)
         message.connect("notify::label", lambda w, _p: w.set_visible(bool(w.get_label())))
         b_start = button("Encender", lambda: do_start(), "primary")
-        b_stop = button("Apagar", lambda: runner.stop())
-        b_restart = button("Reiniciar", lambda: do_restart())
+        b_stop = icon_text_button("stop", "Apagar", lambda: runner.stop(), "danger-outline")
+        b_restart = icon_text_button("refresh", "Reiniciar", lambda: do_restart())
         b_play = button("Jugar con Nova", lambda: play(sl.read_properties(path).get("server-port", meta["port"])), "primary")
         more = Gtk.MenuButton(icon_name="view-more-symbolic", tooltip_text="Más acciones")
         more.update_property([Gtk.AccessibleProperty.LABEL], ["Más acciones del servidor"])
@@ -389,20 +397,17 @@ class ServidorLocalMixin:
         more_box.append(button("Abrir carpeta del servidor", lambda: (more_pop.popdown(), motor.open_folder(path))))
         b_delete = button("Eliminar servidor…", lambda: (more_pop.popdown(), do_delete()), "danger")
         more_box.append(b_delete)
-        for widget in (b_start, b_stop, b_restart, b_play, more):
+        for widget in (b_restart, b_stop, more, b_start, b_play):
+            widget.set_valign(Gtk.Align.CENTER)
             top.append(widget)
         root.append(top)
 
-        # ---- tarjeta de información: aviso de servidor local y direcciones
-        info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, css_classes=["catalog-row"])
-        notice = Gtk.Box(spacing=8)
-        notice.append(icon("network-server-symbolic"))
-        notice.append(label("Servidor local · corre en tu computadora: si la apagás o cerrás Nova, se apaga.", "muted"))
-        info.append(notice)
-        addr_slot = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        info.append(addr_slot)
+        # ---- direcciones en una sola fila
+        info = Gtk.Box(spacing=18, css_classes=["note", "address-strip"])
+        addr_slot = info
         root.append(info)
         root.append(message)
+
 
         def say(text):
             GLib.idle_add(message.set_text, text)
@@ -466,28 +471,31 @@ class ServidorLocalMixin:
                 addr_slot.remove(child)
             current = sl.load(sid) or meta
             port = sl.read_properties(path).get("server-port", current["port"])
-            line = Gtk.Box(spacing=10)
-            for caption, target in (("En este equipo", f"localhost:{port}"), ("En tu red", sl.local_address(port))):
-                line.append(label(caption, "muted"))
-                value = label(target, "form-label")
+
+            def copy(target):
+                Gdk.Display.get_default().get_clipboard().set(target)
+                message.set_text(f"Copiado: {target}")
+
+            def segment(caption, target):
+                box = Gtk.Box(spacing=8)
+                box.append(label(caption, "page-sub"))
+                value = label(target, "mono-meta-strong")
                 value.set_selectable(True)
-                line.append(value)
-                line.append(button("Copiar", lambda t=target: (Gdk.Display.get_default().get_clipboard().set(t), message.set_text(f"Copiado: {t}")), "quiet-button"))
-            addr_slot.append(line)
-            public = (sl.load(sid) or meta).get("tunnel_address")
+                box.append(value)
+                box.append(button("Copiar", lambda t=target: copy(t), "dock-link-inline"))
+                return box
+
+            addr_slot.append(segment("En este equipo", f"localhost:{port}"))
+            addr_slot.append(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
+            addr_slot.append(segment("En tu red", sl.local_address(port)))
+            addr_slot.append(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
+            public = current.get("tunnel_address")
             if public:
-                net = Gtk.Box(spacing=10)
-                net.append(label("Por internet", "muted"))
-                shown = label(public, "form-label")
-                shown.set_selectable(True)
-                net.append(shown)
-                net.append(button("Copiar", lambda t=public: (Gdk.Display.get_default().get_clipboard().set(t), message.set_text(f"Copiado: {t}")), "quiet-button"))
-                net.append(Gtk.Label(label="Túnel encendido" if tp.AGENT.running else "Túnel apagado", css_classes=["chip"] + (["chip-accent"] if tp.AGENT.running else [])))
-                addr_slot.append(net)
+                addr_slot.append(segment("Por internet", public))
+                addr_slot.append(Gtk.Label(label="Túnel encendido" if tp.AGENT.running else "Túnel apagado",
+                                           css_classes=["chip"] + (["chip-accent"] if tp.AGENT.running else [])))
             else:
-                note = label("Para entrar desde otra red usá la sección «Amigos» (túnel) o abrí el puerto en tu router.", "opt-hint")
-                note.set_wrap(True)
-                addr_slot.append(note)
+                addr_slot.append(label("Por internet  Apagado · activalo en «Amigos»", "page-sub"))
 
         def play(port):
             current = sl.load(sid) or meta
@@ -505,7 +513,7 @@ class ServidorLocalMixin:
 
         # ---- navegación por secciones (cada una se desplaza por su cuenta)
         pages = Gtk.Stack(vexpand=True, hexpand=True, transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=150)
-        nav = Gtk.Box(spacing=4, css_classes=["seg"])
+        nav = Gtk.Box(spacing=22, css_classes=["page-tabs"])
         seg = {}
 
         def show(key):
@@ -519,11 +527,10 @@ class ServidorLocalMixin:
             if on_show:
                 on_show()
             for name, widget in seg.items():
-                (widget.add_css_class if name == key else widget.remove_css_class)("seg-active")
+                (widget.add_css_class if name == key else widget.remove_css_class)("tab-on")
 
         catalog_text = "Plugins" if meta["kind"] == "paper" else "Mods" if sl.catalog_available(meta) else "Catálogo"
-        sections = (("console", "Consola", self.local_console_tab(runner, subs, message)),
-                    ("status", "Estado", self.local_status_tab(sid, runner, subs)),
+        sections = (("console", "Consola", self.local_console_tab(sid, runner, subs, message, lambda data: on_status(data))),
                     ("players", "Jugadores", self.local_players_tab(sid, runner, message)),
                     ("files", "Archivos", self.local_files_tab(parent, sid, message)),
                     ("catalog", catalog_text, self.local_catalog_tab(sid, runner, message)),
@@ -532,17 +539,23 @@ class ServidorLocalMixin:
                     ("settings", "Ajustes", self.local_settings_tab(sid, runner, message, build_addresses, title)))
         for key, text, widget in sections:
             pages.add_named(widget, key)
-            seg[key] = button(text, lambda k=key: show(k), "seg-button")
+            seg[key] = button(text, lambda k=key: show(k), "page-tab")
             nav.append(seg[key])
         root.append(nav)
         root.append(pages)
         show("console")
 
+        def on_status(data):
+            sync()
+
         def sync(*_):
+            from vistas_servidor_extra import duration
             current = runner.state
             while child := state_slot.get_first_child():
                 state_slot.remove(child)
             state_slot.append(chip(current))
+            if current == "running" and runner.started_at:
+                state_slot.get_first_child().set_label(f"Encendido · {duration(time.time() - runner.started_at)}")
             b_start.set_visible(current == "stopped")
             b_stop.set_visible(current in ("starting", "running"))
             b_restart.set_visible(current in ("starting", "running"))
@@ -563,8 +576,10 @@ class ServidorLocalMixin:
         return root, teardown
 
     # ---- consola
-    def local_console_tab(self, runner, subs, message):
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=8)
+    def local_console_tab(self, sid, runner, subs, message, on_status):
+        outer = Gtk.Box(spacing=16, margin_top=12)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, hexpand=True)
+        outer.append(box)
         view = Gtk.TextView(editable=False, monospace=True, wrap_mode=Gtk.WrapMode.WORD_CHAR, cursor_visible=False,
                             left_margin=8, right_margin=8, top_margin=6, bottom_margin=6)
         scroll = Gtk.ScrolledWindow(vexpand=True)
@@ -624,7 +639,89 @@ class ServidorLocalMixin:
         row.append(button("Enviar", send))
         row.append(button("Copiar registro", lambda: Gdk.Display.get_default().get_clipboard().set("\n".join(runner.lines)), "quiet-button"))
         box.append(row)
-        return box
+        outer.append(self.local_side_cards(sid, runner, subs, on_status, outer))
+        return outer
+
+    def local_side_cards(self, sid, runner, subs, on_status, anchor):
+        """Right column of the console: who is online and how the server is doing (only what can be measured)."""
+        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        column.set_size_request(300, -1)
+        column.set_valign(Gtk.Align.START)
+        online = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["card-box"])
+        online_head = Gtk.Box(spacing=8, css_classes=["list-row"])
+        online_head.append(label("En línea", "section-title"))
+        online_count = label("", "page-sub")
+        online_head.append(online_count)
+        online.append(online_head)
+        online_rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        online.append(online_rows)
+        column.append(online)
+        perf = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["card-box"])
+        perf_head = Gtk.Box(css_classes=["list-row"])
+        perf_head.append(label("Rendimiento", "section-title"))
+        perf.append(perf_head)
+        perf_rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        perf.append(perf_rows)
+        column.append(perf)
+        sampler = sg.Sampler()
+        busy = {"on": False}
+
+        def metric(title, value, fraction=None):
+            cell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, css_classes=["list-row"])
+            line = Gtk.Box()
+            line.append(label(title, "page-sub"))
+            spacer = Gtk.Box(hexpand=True)
+            line.append(spacer)
+            line.append(label(value, "catalog-title"))
+            cell.append(line)
+            if fraction is not None:
+                bar = Gtk.ProgressBar(fraction=max(0.0, min(1.0, fraction)), css_classes=["neutral-bar"])
+                cell.append(bar)
+            return cell
+
+        def show(data):
+            busy["on"] = False
+            running = data["state"] == "running"
+            while child := online_rows.get_first_child():
+                online_rows.remove(child)
+            while child := perf_rows.get_first_child():
+                perf_rows.remove(child)
+            online_count.set_text(f"{len(data['players'])} de {data['max_players']}" if running else "")
+            if not data["players"]:
+                empty = label("Nadie conectado." if running else "El servidor está apagado.", "page-sub")
+                empty.set_margin_start(16)
+                empty.set_margin_top(12)
+                empty.set_margin_bottom(12)
+                online_rows.append(empty)
+            for player in data["players"]:
+                line = Gtk.Box(spacing=10, css_classes=["list-row"])
+                tile = Gtk.Box(css_classes=["thumb", "letter-tile"], halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
+                tile.set_size_request(28, 28)
+                tile.append(label(player[:1].upper(), "letter"))
+                line.append(tile)
+                line.append(label(player, "catalog-title"))
+                online_rows.append(line)
+            if data["memory"] is not None:
+                perf_rows.append(metric("Memoria", f"{human_size(data['memory'])} de {human_size(data['memory_limit'])}",
+                                        data["memory"] / data["memory_limit"]))
+            else:
+                perf_rows.append(metric("Memoria asignada", human_size(data["memory_limit"])))
+            if data["cpu"] is not None:
+                perf_rows.append(metric("Procesador", f"{data['cpu']:.0f} %", data["cpu"] / 100))
+            perf_rows.append(metric("Mundo", human_size(data["world"])))
+            on_status(data)
+
+        def tick():
+            if anchor.get_root() is None:
+                return False  # the screen was closed: stop measuring
+            if anchor.get_mapped() and not busy["on"]:
+                busy["on"] = True
+                self._worker(lambda: sg.status(sid, sampler), show, lambda text: busy.update(on=False))
+            return True
+
+        GLib.timeout_add_seconds(3, tick)
+        GLib.idle_add(tick)
+        return column
 
     # ---- ajustes
     def local_settings_tab(self, sid, runner, message, rebuild, title):
