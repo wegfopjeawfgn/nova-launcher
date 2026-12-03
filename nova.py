@@ -275,6 +275,17 @@ class Nova(
         add("Respaldos", "shield", self.show_backups)
         add("Descargas", "download", self.show_downloads)
         add("Estadísticas", "chart", self.show_statistics)
+        # Lado Roblox: el lateral cambia de filas en vez de desaparecer, así el panel no salta de lugar.
+        self.roblox_nav = nav = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, vexpand=True, visible=False)
+        sidebar.append(nav)
+        add("Inicio", "home", lambda: self.roblox_section("top-trending"))
+        add("Explorar", "compass", lambda: (self.leave_page(), self.library_query.grab_focus()))
+        add("Favoritos", "star", lambda: self.roblox_section("favs"))
+        add("Amigos", "users", lambda: self.roblox_section(None))
+        caption("CUIDADO")
+        add("Descargas", "download", self.show_downloads)
+        add("Estadísticas", "chart", self.show_statistics)
+        nav = self.nav_box
         # One card: version and update state on the left, settings gear on the right.
         self.release_card = Gtk.Box(spacing=4, css_classes=["me-card"])
         info = Gtk.Box(spacing=10)

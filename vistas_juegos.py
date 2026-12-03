@@ -49,7 +49,9 @@ class JuegosMixin:
     def _chrome(self, game):
         """The sidebar and Minecraft account belong to Minecraft; the top search follows the game on screen
         (game is "minecraft", "roblox" or None for the chooser)."""
-        self.sidebar.set_visible(game == "minecraft")
+        self.sidebar.set_visible(game is not None)
+        self.nav_box.set_visible(game == "minecraft")
+        self.roblox_nav.set_visible(game == "roblox")
         for key, tab in self.game_switch.items():
             (tab.add_css_class if key == game else tab.remove_css_class)("seg-active")
         self.move_pill(game)
@@ -134,6 +136,7 @@ class JuegosMixin:
             motor.save(motor.ROOT / "settings.json", self.preferences)
         if game == "roblox":
             self._chrome("roblox")
+            self.mark_nav("Inicio")
             self.page_stack.set_visible_child_name("roblox")
             self.roblox_render_account()
             self._roblox_load_first()
@@ -244,6 +247,14 @@ class JuegosMixin:
                                        column_spacing=12, valign=Gtk.Align.START)
         content.append(self.roblox_grid)
         return page
+
+    def roblox_section(self, tab):
+        """Filas del lateral de Roblox: una pestaña de juegos, o (None) el inicio con la fila de amigos arriba."""
+        self.leave_page()
+        if tab:
+            self.roblox_open_tab(tab)
+        self.roblox_scroll.get_vadjustment().set_value(0)
+        self.mark_nav({"top-trending": "Inicio", "favs": "Favoritos"}.get(tab, "Amigos"))
 
     def roblox_open_tab(self, key):
         self.roblox_tab = key
