@@ -676,3 +676,10 @@ button.filter-chip.on label, button.filter-chip.on .ico { color: @nova_accent_ho
 button.tool-tile { padding: 8px 6px; min-height: 0; }
 button.tool-tile label { font-size: 11px; }
 .skin-editor .skin-panel { padding: 14px; }
+
+/* Servidores */
+.ping-bar { background: @nova_bar; border-radius: 1px; }
+.ping-bar.on { background: @nova_ok; }
+.ping-bar.on.warm { background: @nova_warm; }
+label.warm { color: @nova_warm; }
+label.danger-text { color: @nova_danger; }

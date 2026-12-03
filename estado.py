@@ -235,3 +235,17 @@ def describe(result):
     if state == "invalido":
         return "Dirección inválida"
     return "Sin respuesta"
+
+
+def split_version(text):
+    """«Paper 1.21.11» -> ("Paper", "1.21.11"); («1.21.11» -> ("", "1.21.11")); no number -> (text, "")."""
+    match = re.search(r"\d+\.\d+(?:\.\d+)?", str(text or ""))
+    if not match:
+        return str(text or "").strip(), ""
+    return re.sub(r"[\s(\-]+$", "", str(text)[:match.start()]).strip(), match.group(0)
+
+
+def compatible(server_version, instance_version):
+    """True/False when the server's version number is known, None when the ping gave none."""
+    number = split_version(server_version)[1]
+    return None if not number else number == str(instance_version)

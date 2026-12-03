@@ -447,6 +447,15 @@ def scene_list(app, state):
         app.library_query.grab_focus()
         app.library_query.set_text("a")
 
+    def servers_scene():
+        app.choose_game("minecraft", save=False)
+        app.leave_page()
+        local_demo()
+        (app.selected / "nova-servers.json").write_text(json.dumps({
+            "survival.example.net": "Survival del barrio", "creativo.example.org": "Creativo de la escuela",
+            "localhost:25570": "Prueba local"}), encoding="utf-8")
+        app.open_servers()
+
     def update_card_scene():
         app.choose_game("minecraft", save=False)
         app.release_note.set_text("Listo para instalar · v1.14.0")
@@ -570,6 +579,7 @@ def scene_list(app, state):
         app.roblox_open_tab("favs")
 
     def local_list():
+        app.choose_game("minecraft", save=False)
         local_demo()
         app.leave_page()
         app.show_local_servers()
@@ -578,6 +588,7 @@ def scene_list(app, state):
         def run():
             if tall:
                 app.window.set_default_size(1280, 1100)
+            app.choose_game("minecraft", save=False)
             local_demo()
             app.leave_page()
             app.show_local_servers()
@@ -664,6 +675,7 @@ def scene_list(app, state):
         ("descubrir", lambda: (app.choose_game("minecraft", save=False), app.leave_page(), app.show_discover()), 6000),
         ("modrinth", modrinth, 5000),
         ("modpacks", modpacks, 5000),
+        ("servidores", servers_scene, 5000),
         ("servidor-lista", local_list, 900),
         ("servidor-consola", local_detail(0), 900),
         ("servidor-ajustes", local_detail(7), 2500),
