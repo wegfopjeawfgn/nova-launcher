@@ -58,10 +58,12 @@ from vistas_servidor_extra import ServidorExtraMixin
 from vistas_descargas import DescargasMixin
 from vistas_sesiones import SesionesMixin
 from vistas_actualizar import ActualizarMixin
+from vistas_ajustes import AjustesMixin
 from vistas_respaldos import RespaldosMixin
 
 
 class Nova(
+    AjustesMixin,
     BibliotecaMixin,
     InstanciaMixin,
     PaginasMixin,
@@ -319,10 +321,13 @@ class Nova(
         # Dock de actividad (40 px): lo que pasa ahora, descargas y el último respaldo. Reemplaza la barra de estado.
         self.status = label("Listo", "dock-text")
         self.status.set_ellipsize(Pango.EllipsizeMode.END)
+        self.dock_undo = button("Deshacer", self.undo_settings, "dock-link")
+        self.dock_undo.set_visible(False)
         self.dock_pulse = Gtk.Box(css_classes=["dock-pulse", "pulse-ok"], valign=Gtk.Align.CENTER)
         statusbar = Gtk.Box(spacing=14, css_classes=["statusbar"])
         statusbar.append(self.dock_pulse)
         statusbar.append(self.status)
+        statusbar.append(self.dock_undo)
         self.dock_step = label("", "dock-text")
         self.dock_step.set_visible(False)
         statusbar.append(self.dock_step)
@@ -454,7 +459,12 @@ class Nova(
             self.page_stack.set_transition_duration(widgets.ms(200))
 
     def apply_theme(self):
-        light = self.preferences.get("theme") == "light"
+        theme = self.preferences.get("theme")
+        if not hasattr(self, "system_light"):  # leído antes de tocar prefer-dark, y vigilado por si el escritorio cambia
+            settings = Gtk.Settings.get_default()
+            self.system_light = settings.get_property("gtk-interface-color-scheme") == Gtk.InterfaceColorScheme.LIGHT \
+                if hasattr(Gtk, "InterfaceColorScheme") else False
+        light = theme == "light" or (theme == "system" and self.system_light)
         Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", not light)
         if light and not self.light_active:
             Gtk.StyleContext.add_provider_for_display(
@@ -889,151 +899,6 @@ class Nova(
         if not path.is_file() or not os.access(path, os.X_OK):
             raise ValueError("La ruta de Java debe apuntar a un ejecutable.")
         return str(path)
-
-    def global_settings(self):
-        dialog = Gtk.Dialog(title="Ajustes de Nova", transient_for=self.window, modal=True,
-                            default_width=540, default_height=580)
-        dialog.add_button("Cancelar", Gtk.ResponseType.CANCEL)
-        dialog.add_button("Guardar", Gtk.ResponseType.OK).add_css_class("primary")
-        scroll = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
-        dialog.get_content_area().append(scroll)
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
-                      css_classes=["menu", "preferences"])
-        scroll.set_child(box)
-
-        def section(title):
-            heading = label(title, "form-section")
-            heading.set_margin_top(10)
-            box.append(heading)
-            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["form-card"])
-            box.append(card)
-            return card
-
-        def field(card, title, control, hint=None, width=None):
-            line = Gtk.Box(spacing=18, css_classes=["form-row"])
-            text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True, valign=Gtk.Align.CENTER)
-            text.append(label(title, "form-label"))
-            if hint:
-                note = label(hint, "opt-hint")
-                note.set_wrap(True)
-                note.set_max_width_chars(46)
-                text.append(note)
-            line.append(text)
-            if width:
-                control.set_size_request(width, -1)
-            control.set_halign(Gtk.Align.END)
-            control.set_valign(Gtk.Align.CENTER)
-            line.append(control)
-            card.append(line)
-            return control
-
-        minecraft = section("Minecraft")
-        java = field(minecraft, "Ejecutable de Java", Gtk.Entry(text=self.preferences["java"],
-                     placeholder_text="Java administrado por Nova"), width=260)
-        picker = java_picker(java, lambda: motor.VERSION)
-        picker_row = Gtk.Box(css_classes=["form-row"])
-        picker_row.append(picker)
-        minecraft.append(picker_row)
-        memory = Gtk.SpinButton.new_with_range(2, 32, 1)
-        memory.set_value(self.preferences["memory"])
-        field(minecraft, "Memoria para nuevas instancias", memory, "En GB.")
-        resolution = field(minecraft, "Tamaño de ventana", resolution_field(self.preferences["resolution"],
-                           "Elegido por Minecraft"), "Se usa en las instancias nuevas.")
-        behavior = Gtk.ComboBoxText()
-        behavior.append("keep", "Mantener Nova abierto")
-        behavior.append("minimize", "Minimizar Nova hasta que se cierre Minecraft")
-        behavior.append("close", "Cerrar Nova")
-        if not behavior.set_active_id(self.preferences["launch_behavior"]):
-            behavior.set_active_id("keep")
-        field(minecraft, "Al iniciar Minecraft", behavior, "El registro se guarda aunque cierres Nova.")
-        toggles = {}
-
-        def switches(card, items):
-            for key, title, hint in items:
-                control = Gtk.Switch(active=bool(self.preferences.get(key)))
-                control.update_property([Gtk.AccessibleProperty.LABEL], [title])
-                toggles[key] = control
-                field(card, title, control, hint)
-
-        library = section("Biblioteca y diagnóstico")
-        switches(library, (
-            ("compact", "Lista compacta", "Usarla incluso con pocas instancias."),
-            ("alphabetical", "Ordenar por nombre", "Si no, se muestran en el orden de creación."),
-            ("console", "Abrir la consola al iniciar", "Útil para depurar mods."),
-            ("launch_screen", "Pantalla de inicio al jugar", "Muestra el avance (preparar, archivos, Java, en juego) mientras Minecraft se abre."),
-            ("beta", "Versiones beta de Nova", "Pruebas anticipadas, pueden tener errores."),
-            ("usage", "Contar esta instalación", "Envía una vez al día un número al azar, la versión y el sistema. Nada más."),
-        ))
-        backups = section("Respaldos")
-        backup_days = Gtk.SpinButton.new_with_range(0, 90, 1)
-        backup_days.set_value(self.preferences.get("auto_backup_days", 0))
-        field(backups, "Copia automática cada cuántos días", backup_days,
-              "0 la apaga. Se hace al abrir Nova para las instancias sin respaldo reciente y no borra respaldos viejos.")
-        look = section("Idioma y apariencia")
-        language = Gtk.ComboBoxText()
-        for code in i18n.available():
-            language.append(code, {"es": "Español", "en": "English"}.get(code, code))
-        language.set_active_id(self.preferences.get("language", "es"))
-        field(look, "Idioma", language, "Se aplica al reiniciar Nova. Los textos sin traducción siguen en español.")
-        theme = Gtk.ComboBoxText()
-        theme.append("dark", "Oscuro")
-        theme.append("light", "Claro")
-        theme.set_active_id(self.preferences.get("theme", "dark") if self.preferences.get("theme") in ("dark", "light")
-                            else "dark")
-        field(look, "Apariencia", theme)
-        animations = Gtk.ComboBoxText()
-        for key, title in (("soft", "Lentas y suaves"), ("medium", "Normales"), ("fast", "Rápidas"), ("off", "Apagadas")):
-            animations.append(key, title)
-        animations.set_active_id(self.preferences.get("animations") if self.preferences.get("animations") in widgets.SPEEDS
-                                 else "medium")
-        field(look, "Animaciones", animations, "Lentas: más fluidas. Rápidas: casi instantáneas. Apagadas: sin movimiento. Si tu sistema tiene las animaciones apagadas, no se nota ningún cambio.")
-        updates = section("Actualizaciones")
-        repo = field(updates, "Repositorio público de GitHub", Gtk.Entry(
-            text=self.preferences.get("release_repo", self.release_repo), placeholder_text="usuario/repositorio"), width=260)
-        switches(updates, (("auto_update", "Actualizar Nova en segundo plano",
-                            "Descarga y verifica (SHA-256) las versiones nuevas mientras usás Nova. Instalarlas es un clic: no instala nada solo."),))
-        help_card = section("Ayuda")
-        field(help_card, "Reporte de errores", button("Copiar", lambda: (
-            dialog.get_clipboard().set(errores.report()),
-            self.status.set_text("Reporte copiado. Pegalo en la página de reportes de GitHub."))),
-            "Copia los datos útiles para pegarlos en la página de reportes.")
-        field(help_card, "Página de reportes", button("Abrir", lambda: Gio.AppInfo.launch_default_for_uri(errores.ISSUES_URL, None)))
-        error = label("", "form-error")
-        error.set_wrap(True)
-        box.append(error)
-
-        def respond(_, response):
-            if response == Gtk.ResponseType.OK:
-                try:
-                    settings = {**self.preferences, "java": self.java_path(java.get_text()),
-                                "memory": memory.get_value_as_int(), "resolution": resolution.get_active_id(),
-                                "release_repo": actualizaciones.repository(repo.get_text()),
-                                "launch_behavior": behavior.get_active_id(),
-                                "auto_backup_days": backup_days.get_value_as_int(),
-                                "theme": theme.get_active_id(),
-                                "animations": animations.get_active_id() or "medium",
-                                "language": language.get_active_id() or "es",
-                                **{key: control.get_active() for key, control in toggles.items()}}
-                    motor.save(motor.ROOT / "settings.json", settings)
-                    self.preferences = settings
-                    if not settings["usage"]:
-                        uso.forget()
-                    self.apply_theme()
-                    self.apply_speed()
-                    self.refresh()
-                    self.check_release()
-                except (OSError, ValueError) as exc:
-                    error.set_text(str(exc))
-                    return
-            dialog.destroy()
-
-        dialog.connect("response", respond)
-        self.show_page(dialog)
-
-
-
-
-
 
     def save_file(self, title, filename, action):
         picker = Gtk.FileChooserNative(title=title, transient_for=self.window,
