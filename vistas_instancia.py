@@ -9,6 +9,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, GLib, Gtk, Pango
 
 import biblioteca
+from vistas_contenido import content_view
 import estadisticas
 import i18n
 import motor
@@ -199,7 +200,7 @@ class InstanciaMixin:
         if key == "capturas":
             return self.tab_screenshots(folder)
         builder = {
-            "contenido": lambda: biblioteca.installed_view(self, folder)[0],
+            "contenido": lambda: content_view(self, folder),
             "mundos": lambda: self.embed(lambda: self.show_worlds(folder)),
             "servidores": lambda: self.embed(lambda: self.open_servers(folder)),
             "salud": lambda: self.embed(lambda: self.show_health(folder)),

@@ -672,3 +672,4 @@ button.filter-chip.on label, button.filter-chip.on .ico { color: @nova_accent_ho
 .letter-tile { border-radius: 10px; background: @nova_accent_dim; }
 .letter-tile .letter { font-size: 18px; font-weight: 700; color: @nova_accent_hover; }
 .nav-caption-flat { color: @nova_dim; font-size: 11px; font-weight: 700; letter-spacing: 1px; }
+.list-row.dim label, .list-row.dim .letter { color: @nova_dim; }
