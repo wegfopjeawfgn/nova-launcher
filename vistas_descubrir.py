@@ -12,7 +12,6 @@ import credenciales
 import curseforge
 import descubrir
 import errores
-import i18n
 import inicio
 import motor
 from iconos import Ico

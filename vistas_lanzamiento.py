@@ -12,7 +12,7 @@ from gi.repository import GLib, Gtk, Pango
 import i18n
 import lanzamiento
 import motor
-from widgets import button, cascade, instance_art, label, ms, tween
+from widgets import button, cascade, label, ms, tween
 
 
 def star_path(cr, cx, cy, radius):
@@ -388,7 +388,6 @@ class LanzamientoMixin:
         match = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, css_classes=["side-column"])
         match.append(label("Esta partida", "section-title"))
         facts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["card-box", "data-card"])
-        values = {}
         backup = self.last_backups().get(folder.name)
         from vistas_biblioteca import respaldos_ago
         mods = 0 if self.instances.get(folder, {}).get("client") == "pomme" else len(
@@ -420,7 +419,6 @@ class LanzamientoMixin:
         if not panel or panel["root"].get_parent() is None:
             return
         failed = self.launch_failed
-        names = [i18n.tr(n) for n in lanzamiento.STEPS]
         panel["title"].set_text(i18n.tr("No se pudo iniciar Minecraft") if failed else i18n.tr("Iniciando Minecraft"))
         panel["chip"].set_text(("Error" if failed else lanzamiento.STEPS[self.launch_step]))
         for index, (mark, bar, caption) in enumerate(panel["steps"]):

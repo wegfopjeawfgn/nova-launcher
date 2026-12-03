@@ -9,7 +9,6 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import GLib, Gtk, Pango
 
-import atajos
 import biblioteca
 import errores
 import i18n

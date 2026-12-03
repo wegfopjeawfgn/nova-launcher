@@ -10,7 +10,6 @@ gi.require_version("Gdk", "4.0")
 from gi.repository import GLib, Gtk
 
 import errores
-import biblioteca
 import catalogo
 import motor
 import respaldos

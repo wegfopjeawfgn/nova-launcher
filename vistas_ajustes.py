@@ -9,7 +9,6 @@ import errores
 import i18n
 import motor
 import uso
-import widgets
 from vistas_java import java_picker
 from widgets import label, button, resolution_field
 

@@ -16,7 +16,6 @@ from gi.repository import GLib, Gdk, GdkPixbuf, Gio, Gtk, Pango
 import errores
 import actualizaciones
 import atajos
-import biblioteca
 import consola
 import historial
 import cuenta_instancia
@@ -24,10 +23,8 @@ import integraciones
 import lanzamiento
 import motor
 import plantillas
-import pantalla_carga
 import estadisticas
 import i18n
-import inicio
 import reparacion
 import respaldos
 import servidor_gestion
@@ -36,8 +33,8 @@ import tiempo
 import uso
 import widgets
 from iconos import Ico
-from widgets import (resolution_field, instance_art, hero_art, enter, label, button, feature_button,
-                     content_tile, stat_tile, default_cover, HERE)
+from widgets import (resolution_field, instance_art, label, button, feature_button,
+                     default_cover, HERE)
 from vistas_biblioteca import BibliotecaMixin
 from vistas_instancia import InstanciaMixin
 from vistas_cuentas import CuentasMixin

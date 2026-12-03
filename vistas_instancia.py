@@ -6,7 +6,7 @@ import time
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gio, GLib, Gtk, Pango
+from gi.repository import Gio, Gtk, Pango
 
 import biblioteca
 from vistas_contenido import content_view
@@ -17,8 +17,8 @@ import respaldos
 import servidores
 import tiempo
 from iconos import Ico
-from vistas_biblioteca import icon_button, icon_text_button, loader_label, respaldos_ago
-from widgets import button, hero_art, label, instance_art
+from vistas_biblioteca import icon_button, icon_text_button, respaldos_ago
+from widgets import button, hero_art, label
 
 TABS = (("resumen", "Resumen"), ("contenido", "Contenido"), ("mundos", "Mundos"), ("servidores", "Servidores"),
         ("capturas", "Capturas"), ("salud", "Salud"), ("ajustes", "Ajustes"))
