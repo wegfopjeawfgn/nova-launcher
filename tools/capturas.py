@@ -661,6 +661,7 @@ def scene_list(app, state):
         ("nueva-instancia", new, 700),
         ("menu", menu, 900),
         ("revisar", review, 900),
+        ("descubrir", lambda: (app.choose_game("minecraft", save=False), app.leave_page(), app.show_discover()), 6000),
         ("modrinth", modrinth, 5000),
         ("modpacks", modpacks, 5000),
         ("servidor-lista", local_list, 900),

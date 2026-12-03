@@ -20,7 +20,7 @@ from widgets import label
 class ImportarMixin:
     def browse_packs(self):
         if not self.busy:
-            biblioteca.Browser(self, None, None, "modpack")
+            self.show_discover("modpack")
 
     def load_versions(self):
         try:
@@ -76,7 +76,7 @@ class ImportarMixin:
 
     def browse(self):
         if not self.busy:
-            biblioteca.Browser(self, self.selected, self.instances.get(self.selected))
+            self.show_discover()
 
     def import_pack(self, extension):
         if self.busy:

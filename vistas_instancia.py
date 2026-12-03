@@ -240,7 +240,7 @@ class InstanciaMixin:
                          else (lambda kind=category: self.import_files(category=kind, folder=folder)))
         tile = content_tile(title, count,
                             lambda: show("contenido"),
-                            lambda kind=category: biblioteca.Browser(self, folder, instance, kind),
+                            lambda kind=category: (setattr(self, "selected", folder), self.show_discover(kind)),
                             second_action)
         actions = tile.get_last_child()
         last = actions.get_last_child()

@@ -60,12 +60,14 @@ from vistas_sesiones import SesionesMixin
 from vistas_actualizar import ActualizarMixin
 from vistas_ajustes import AjustesMixin
 from vistas_busqueda import BusquedaMixin
+from vistas_descubrir import DescubrirMixin
 from vistas_respaldos import RespaldosMixin
 
 
 class Nova(
     AjustesMixin,
     BusquedaMixin,
+    DescubrirMixin,
     BibliotecaMixin,
     InstanciaMixin,
     PaginasMixin,

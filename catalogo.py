@@ -31,13 +31,15 @@ def api(path, **params):
     return response.json()
 
 
-def search(query, category, instance, offset=0):
+def search(query, category, instance, offset=0, *, order="relevance", tag=None, compatible=True):
     facets = [[f"project_type:{category}"]]
-    if category != "modpack":
+    if category != "modpack" and compatible:
         facets.append([f"versions:{instance['version']}"])
-    if category == "mod":
-        facets.append([f"categories:{instance['loader']}"])
-    return api("/search", query=query, facets=json.dumps(facets), limit=18, offset=offset)
+        if category == "mod":
+            facets.append([f"categories:{instance['loader']}"])
+    if tag:
+        facets.append([f"categories:{tag}"])
+    return api("/search", query=query, facets=json.dumps(facets), limit=18, offset=offset, index=order)
 
 
 def versions_by_hash(hashes):

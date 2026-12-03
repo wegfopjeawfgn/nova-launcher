@@ -662,3 +662,13 @@ progressbar.neutral-bar progress { min-height: 8px; border-radius: 6px; backgrou
 .search-box { margin: 0 24px; min-width: 460px; }
 .top-search { min-height: 36px; padding-top: 0; padding-bottom: 0; }
 .account-switcher > button { min-height: 36px; padding: 0 12px 0 6px; border-radius: 999px; }
+
+/* Descubrir */
+button.filter-chip { background: transparent; border: 1px solid @nova_border_strong; border-radius: 999px; padding: 4px 12px; min-height: 20px; font-size: 13px; font-weight: 600; color: @nova_muted; box-shadow: none; }
+button.filter-chip:hover { color: @nova_text; background: @nova_control; }
+button.filter-chip.on { background: @nova_accent_dim; border-color: @nova_accent_line; color: @nova_accent_hover; }
+button.filter-chip.on label, button.filter-chip.on .ico { color: @nova_accent_hover; }
+.tag { border: 1px solid @nova_border_strong; border-radius: 999px; padding: 1px 9px; font-size: 11px; font-weight: 600; color: @nova_muted; }
+.letter-tile { border-radius: 10px; background: @nova_accent_dim; }
+.letter-tile .letter { font-size: 18px; font-weight: 700; color: @nova_accent_hover; }
+.nav-caption-flat { color: @nova_dim; font-size: 11px; font-weight: 700; letter-spacing: 1px; }
