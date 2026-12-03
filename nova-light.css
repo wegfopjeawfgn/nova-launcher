@@ -17,6 +17,9 @@
 @define-color nova_accent_line #9fcddb;
 @define-color nova_danger #b4233f;
 @define-color nova_warm #8a5a00;
+@define-color nova_ok #2a7a45;
+@define-color nova_bar #c4ccd7;
+@define-color nova_console #ffffff;
 
 headerbar, .titlebar { background-color: @nova_sidebar; }
 button.primary { background-color: #0e7490; border-color: #0e7490; color: #ffffff; }
