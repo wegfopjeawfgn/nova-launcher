@@ -19,6 +19,8 @@ colors:
   ion-ink: "#06161b"
   starlight-warm: "#f1d49b"
   coral-danger: "#ffa99a"
+  ok: "#9fdcb4"
+  bar: "#3a4356"
 typography:
   display:
     fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
@@ -36,8 +38,9 @@ typography:
     fontSize: "0.74rem"
     letterSpacing: "0.04em"
 rounded:
-  card: "18px"
+  card: "16px"
   field: "10px"
+  small: "6px"
   pill: "999px"
 components:
   button-primary:
@@ -58,7 +61,7 @@ components:
 
 ## Colors
 
-Restrained. Night-black ground with tonal steps (`canvas` → `surface` → `raised` → `control` → `hover`) and hairlines instead of shadows. **Ion cyan** is the only accent: primary action, selection, focus ring, the active nav item. `starlight-warm` marks warnings and review notes; `coral-danger` marks errors. Light theme keeps the same roles with cool neutrals and a deeper teal accent `#0e7490` (5.4:1 on white). All text pairs are at least 4.5:1.
+Restrained. Night-black ground with tonal steps (`canvas` → `surface` → `raised` → `control` → `hover`) and hairlines instead of shadows. **Ion cyan** is the only accent: primary action, selection, focus ring, the active nav item. `starlight-warm` marks warnings and review notes; `coral-danger` marks errors. `ok` (green) marks healthy states (intact backup, active session); `bar` is the neutral grey of every chart and data bar, so cyan never decorates data. Light theme keeps the same roles with cool neutrals and a deeper teal accent `#0e7490` (5.4:1 on white). All text pairs are at least 4.5:1.
 
 ## Typography
 
@@ -66,7 +69,7 @@ Website: Archivo (variable width axis) for everything, expanded for display; Mar
 
 ## Layout
 
-App: a **night frame** (title bar, 208px sidebar, status bar) holding one rounded **content panel** (18px radius) where every page lives. The title bar carries the brand, a **Minecraft | Roblox switch** (one system for both games; the sidebar belongs to Minecraft), search and the account. The sidebar has ten rows in three groups (Biblioteca, Descubrir, Herramientas) plus one «Más» row that opens the rarely used pages (Respaldos, Sesiones, Descargas, Almacenamiento, Estadísticas) and opens itself when one of them is on screen. Home: heading with actions, a one-line status text, the hero of the selected instance (46px title, large Jugar), content shelves, then the instance grid. Settings and forms are titled sections of rows (name and help left, control right) inside 18px cards; lists of numbers use tiles or bar rows, never loose text. Website: rows separated by hairlines instead of cards; screenshots in a 16px-radius frame.
+App: a **night frame** (56px title bar, 224px sidebar, 40px activity dock) holding one rounded **content panel** (16px radius) where every page lives. The title bar carries the brand, a **Minecraft | Roblox switch** (one system for both games), search (Ctrl K: instances, installed mods and settings) and the account. The sidebar has nine rows, always visible and with no «Más»: Biblioteca, Descubrir (Modrinth, CurseForge and modpacks) and Skins; Multijugador (Servidores, Mi servidor); Cuidado (Salud, Respaldos, Descargas with storage inside, Estadísticas). On the Roblox side the sidebar swaps its own rows (Inicio, Explorar, Favoritos, Amigos, then Cuidado) instead of disappearing, so the panel does not jump. Four radii only: 16px (cards, panel), 10px (fields), 6px (small marks) and pill. Home: heading with actions, the hero of the selected instance, filters (Todas, Favoritas, Con mods, Vanilla), then the instance grid. An **instance page** has its own header and underlined tabs (Resumen, Contenido, Mundos, Servidores, Capturas, Salud, Ajustes); launching happens in the page and in the dock. Settings has an index on the left, search, and saves every change at once with Deshacer in the dock; forms are titled sections of rows (name and help left, control right) inside cards; lists of numbers use tiles or bar rows, never loose text. Website: rows separated by hairlines instead of cards; screenshots in a 16px-radius frame.
 
 ## Elevation & Depth
 
@@ -77,7 +80,9 @@ Flat. Only the hero banner and website screenshots carry a soft, offset shadow. 
 - **Shelf tile**: a button with the count (opens the installed list) over two quiet actions.
 - **Status row**: one line of text separated by hairlines, no box.
 - **Game switch**: a pill segmented control in the title bar; the active game is ion-cyan-dim.
-- **Frame and panel**: the frame uses `night`; the panel uses `canvas` with a hairline and 18px radius.
+- **Frame and panel**: the frame uses `night`; the panel uses `canvas` with a hairline and 16px radius.
+- **Activity dock**: 40px bar at the bottom: current step and progress, downloads, last backup, and the Deshacer link after a setting changes.
+- **Page tabs**: underlined text tabs for the sections of a page; the pill is reserved for filters.
 - **Import review**: rows with a checkbox, name, kind, size and a warm note when something is off; refused files explain why.
 - **Drop overlay**: dashed ion-cyan card over a dimmed window.
 - **Form row**: 18px gap, hint under the label in `faint-ink`.

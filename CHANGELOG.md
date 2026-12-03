@@ -1,5 +1,21 @@
 # Cambios
 
+## 1.18.0
+Rediseño completo de la interfaz, hecho a partir de las maquetas aprobadas. Todo se verificó corriendo Nova y comparando capturas (en el tema oscuro y, en parte, en el claro); no se probó en Windows ni con cuentas reales.
+- **Estructura**: lateral de nueve filas en tres grupos (Biblioteca, Descubrir y Skins; Multijugador; Cuidado) de 224 px, con Descubrir que reúne Modrinth, CurseForge y modpacks y Descargas que absorbe Almacenamiento. Barra de actividad de 40 px abajo con el paso del lanzamiento, las descargas y el último respaldo. Cuatro radios (16, 10, 6 y píldora), tokens `ok` y `bar`, íconos de trazo nuevos y una sola acción principal por vista.
+- **Biblioteca**: «Seguí donde dejaste», filtros Todas, Favoritas, Con mods y Vanilla, orden por última partida o nombre, grilla o lista y aviso de Salud en el encabezado.
+- **Página de instancia**: pestañas Resumen, Contenido, Mundos, Servidores, Capturas, Salud y Ajustes. Jugar, el avance y el botón **Cancelar** viven en la propia página y en el dock.
+- **Capturas** (nueva): muestra las capturas de pantalla reales de la instancia (`screenshots/`).
+- **Cuenta por instancia** (nueva): cada instancia puede jugar con una cuenta distinta; se elige en Cuentas y se ve en la página de la instancia.
+- **Cancelar un inicio** (nuevo): corta la preparación (descargas y archivos) antes de que Java abra; una vez abierto Minecraft ya no se puede cancelar desde Nova.
+- **Respaldos**: estados Íntegro, Sin verificar y Dañado, «Verificar todos» y un panel para restaurar como instancia nueva.
+- **Estadísticas**: período de 7 días, 30 días o todo, gráfico de los últimos 14 días y memoria del equipo.
+- **Ajustes**: índice a la izquierda, búsqueda, **guardado al instante** con «Deshacer» en el dock (sin Cancelar/Guardar) y tema **Sistema** (sigue el modo del escritorio; se lee al abrir Nova, no cambia en caliente).
+- **Búsqueda global** (Ctrl K o Ctrl F): instancias, mods instalados y ajustes.
+- **Roblox**: el lateral cambia sus filas (Inicio, Explorar, Favoritos, Amigos, Cuidado) en vez de desaparecer. Iniciar sesión sigue siendo opcional.
+- **No hecho o distinto de las maquetas**: Descubrir sigue siendo tres pantallas (sin Datapacks, sin lista unificada); no hay TPS, ni aviso de servidor incompatible, ni conteo de actualizaciones por instancia, ni «Seguir jugando» en Roblox; las pantallas de Roblox, Skins, Servidores, Mi servidor, Salud y Descubrir tienen la base visual nueva (colores, radios, lateral) pero no la disposición exacta de las maquetas; el avance de lanzamiento es por pasos, no por porcentaje. El resultado de la búsqueda (ventana emergente) no se pudo capturar con el arnés de capturas.
+- Sin probar: Windows, el flujo real de inicio de sesión de Microsoft y Roblox, un lanzamiento real con cancelación a mitad, el tema Sistema con un escritorio claro.
+
 ## 1.17.2
 - **Fuente**: la interfaz usa Noto Sans (OFL-1.1, en `fonts/`) con respaldo a Adwaita Sans/Cantarell/Segoe UI. En Windows Nova la registra al iniciar, sin instalarla en el sistema; en Fedora se usa la del sistema, así que también ahí cambia la tipografía. Sin probar en Windows.
 - **Servidores**: al crear o cambiar la memoria de un servidor, Nova no deja pedir más del 80 % de la RAM del equipo y dice cuánta tiene.
