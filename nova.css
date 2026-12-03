@@ -640,3 +640,11 @@ progressbar.step-bar progress, progressbar.dock-bar progress { min-height: 6px; 
 progressbar.dock-bar { min-width: 200px; }
 .console { background: @nova_console; border: 1px solid @nova_border; border-radius: 10px; padding: 14px 16px;
            font-family: "Noto Sans Mono", "Adwaita Mono", "Cascadia Mono", monospace; font-size: 12px; color: @nova_muted; }
+
+/* Respaldos y listas */
+.group-row { padding: 10px 16px; background: @nova_raised; border-bottom: 1px solid @nova_border; }
+.mono-meta { font-family: "Noto Sans Mono", "Adwaita Mono", monospace; font-size: 11px; color: @nova_dim; }
+.list-row.sel, .backup-row.sel { background: @nova_accent_dim; border-left: 3px solid @nova_accent; }
+.note.note-err { background: rgba(255, 169, 154, 0.08); border-color: rgba(255, 169, 154, 0.3); }
+.note.note-err .ico { color: @nova_danger; }
+.thumb-sm { border-radius: 6px; }

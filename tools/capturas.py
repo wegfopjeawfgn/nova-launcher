@@ -84,6 +84,19 @@ def build_demo():
             except ImportError:
                 pass
         library["playtime"][folder.name] = seconds
+    from datetime import datetime, timedelta
+    for index, (source, days, auto, broken) in enumerate((("demo0", 3, False, False), ("demo0", 10, True, False),
+                                                        ("demo1", 1, False, True), ("demo1", 9, True, False))):
+        backup = root / "backups" / f"bk{index}"
+        backup.mkdir(parents=True)
+        (backup / "instance.json").write_text(json.dumps({"name": FAKE_INSTANCES[int(source[-1])][0]}), encoding="utf-8")
+        (backup / "backup.json").write_text(json.dumps({
+            "created": (datetime.now().astimezone() - timedelta(days=days)).isoformat(timespec="minutes"),
+            "auto": auto, "source": source, "size": 400_000_000 + index * 40_000_000, "worlds": 3, "mods": 6}), encoding="utf-8")
+        (backup / "data.txt").write_text("x", encoding="utf-8")
+        import hashlib
+        good = hashlib.sha256(b"x").hexdigest()
+        (backup / "backup-manifest.json").write_text(json.dumps({"data.txt": [1, "0" * 64 if broken else good]}), encoding="utf-8")
     library["selected"] = "demo0"
     library["favorites"] = ["demo0"]
     (root / "library.json").write_text(json.dumps(library), encoding="utf-8")
@@ -315,6 +328,7 @@ def scene_list(app, state):
 
     def page(name):
         def run():
+            app.choose_game("minecraft", save=False)
             app.leave_page()
             getattr(app, name)()
         return run

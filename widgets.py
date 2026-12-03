@@ -173,6 +173,18 @@ def instance_art(instance, width=-1, height=145):
     return picture
 
 
+def thumb(instance, size=24):
+    """Miniatura cuadrada de la portada de una instancia (un Gtk.Picture crece a su tamaño natural; esto no)."""
+    picture = instance_art(instance, size, size)
+    image = Gtk.Image.new_from_paintable(picture.get_paintable())
+    image.set_pixel_size(size)
+    box = Gtk.Box(css_classes=["thumb-sm"], valign=Gtk.Align.CENTER)
+    box.set_overflow(Gtk.Overflow.HIDDEN)
+    box.set_size_request(size, size)
+    box.append(image)
+    return box
+
+
 def label(value, style=None):
     widget = Gtk.Label(label=value, xalign=0)
     if style:

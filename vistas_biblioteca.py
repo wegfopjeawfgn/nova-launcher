@@ -23,7 +23,7 @@ import servidor_local
 import respaldos
 import tiempo
 from iconos import Ico
-from widgets import button, enter, hero_art, instance_art, label
+from widgets import button, enter, hero_art, instance_art, label, thumb
 
 FILTERS = (("all", "Todas"), ("favorites", "Favoritas"), ("mods", "Con mods"), ("vanilla", "Vanilla"))
 
@@ -374,7 +374,7 @@ class BibliotecaMixin:
             row = Gtk.Box(spacing=12, css_classes=["list-instance"], focusable=True)
             if folder == self.hero_target:
                 row.add_css_class("selected")
-            row.append(instance_art(instance, 56, 36))
+            row.append(thumb(instance, 40))
             texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
             texts.append(label(instance["name"], "card-label-row"))
             texts.append(label(f"{instance['version']} · {loader_label(instance)}", "card-meta-row"))
